@@ -1,0 +1,2 @@
+# Scripts de shell sempre com LF: com CRLF o bash falha com "$'\r': command not found".
+*.sh text eol=lf
