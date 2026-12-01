@@ -17,12 +17,13 @@ public record MovimentacaoResponse(
         @Custo BigDecimal valorTotal,
         BigDecimal saldoApos,
         Long ordemServicoId,
+        Long vendaId,
         String observacao,
         LocalDateTime dataMovimentacao) {
 
     public static MovimentacaoResponse from(MovimentacaoEstoque m) {
         return new MovimentacaoResponse(m.getId(), m.getProduto().getId(), m.getTipo(), m.getOrigem(),
                 m.getQuantidade(), m.getPrecoUnitario(), m.getValorTotal(), m.getSaldoApos(),
-                m.getOrdemServicoId(), m.getObservacao(), m.getDataMovimentacao());
+                m.getOrdemServicoId(), m.getVendaId(), m.getObservacao(), m.getDataMovimentacao());
     }
 }

@@ -37,10 +37,14 @@ public abstract class IntegrationTestBase {
     @BeforeEach
     protected void limparBanco() {
         jdbc.execute("DELETE FROM auditoria");
+        jdbc.execute("DELETE FROM movimentacoes_estoque"); // referencia vendas
+        jdbc.execute("DELETE FROM pagamentos");
+        jdbc.execute("DELETE FROM itens_venda");
+        jdbc.execute("DELETE FROM vendas");
+        jdbc.execute("UPDATE sequencias SET ultimo_valor = 0");
         jdbc.execute("DELETE FROM conferencias_caixa");
         jdbc.execute("DELETE FROM movimentos_caixa");
         jdbc.execute("DELETE FROM caixas");
-        jdbc.execute("DELETE FROM movimentacoes_estoque");
         jdbc.execute("DELETE FROM itens_ordem_servico");
         jdbc.execute("DELETE FROM ordens_servico");
         jdbc.execute("DELETE FROM produtos");

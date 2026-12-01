@@ -48,18 +48,20 @@ public class EstoqueService {
     /**
      * Aplica o movimento em um produto que JÁ foi lido com lock na transação corrente
      * (MANDATORY impede chamadas sem transação, quando chamado por outro serviço).
+     *
+     * @param referenciaId a OS ou a venda que originou o movimento (nulo se MANUAL)
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public MovimentacaoEstoque aplicar(Produto produto, TipoMovimentacao tipo, BigDecimal quantidade,
                                        BigDecimal precoUnitario, OrigemMovimentacao origem,
-                                       Long ordemServicoId, String observacao) {
+                                       Long referenciaId, String observacao) {
         if (tipo == TipoMovimentacao.SAIDA) {
             produto.baixar(quantidade);
         } else {
             produto.repor(quantidade);
         }
         return movimentacoes.save(new MovimentacaoEstoque(produto, tipo, origem, quantidade,
-                precoUnitario, produto.getQuantidadeEstoque(), ordemServicoId, observacao));
+                precoUnitario, produto.getQuantidadeEstoque(), referenciaId, observacao));
     }
 
     @Transactional(readOnly = true)

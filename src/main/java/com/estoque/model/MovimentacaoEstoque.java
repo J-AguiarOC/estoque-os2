@@ -54,6 +54,9 @@ public class MovimentacaoEstoque {
     @Column(updatable = false)
     private Long ordemServicoId;
 
+    @Column(updatable = false)
+    private Long vendaId;
+
     @Column(length = 255, updatable = false)
     private String observacao;
 
@@ -63,9 +66,16 @@ public class MovimentacaoEstoque {
     protected MovimentacaoEstoque() {
     }
 
+    /**
+     * @param referenciaId id do documento de origem: a OS (ORDEM_SERVICO) ou a venda (VENDA);
+     *                     nulo nas movimentações manuais
+     */
     public MovimentacaoEstoque(Produto produto, TipoMovimentacao tipo, OrigemMovimentacao origem,
                                BigDecimal quantidade, BigDecimal precoUnitario, BigDecimal saldoApos,
-                               Long ordemServicoId, String observacao) {
+                               Long referenciaId, String observacao) {
+        if ((origem == OrigemMovimentacao.MANUAL) != (referenciaId == null)) {
+            throw new IllegalArgumentException("Origem %s com referência %s".formatted(origem, referenciaId));
+        }
         this.produto = produto;
         this.tipo = tipo;
         this.origem = origem;
@@ -73,7 +83,8 @@ public class MovimentacaoEstoque {
         this.precoUnitario = Dinheiro.de(precoUnitario);
         this.valorTotal = Dinheiro.de(this.precoUnitario.multiply(this.quantidade));
         this.saldoApos = Quantidade.de(saldoApos);
-        this.ordemServicoId = ordemServicoId;
+        this.ordemServicoId = origem == OrigemMovimentacao.ORDEM_SERVICO ? referenciaId : null;
+        this.vendaId = origem == OrigemMovimentacao.VENDA ? referenciaId : null;
         this.observacao = observacao;
         this.dataMovimentacao = LocalDateTime.now();
     }
@@ -87,6 +98,7 @@ public class MovimentacaoEstoque {
     public BigDecimal getValorTotal() { return valorTotal; }
     public BigDecimal getSaldoApos() { return saldoApos; }
     public Long getOrdemServicoId() { return ordemServicoId; }
+    public Long getVendaId() { return vendaId; }
     public String getObservacao() { return observacao; }
     public LocalDateTime getDataMovimentacao() { return dataMovimentacao; }
 }
