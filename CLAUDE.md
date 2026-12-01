@@ -14,6 +14,7 @@ API REST em Spring Boot 3.5 · **Java 25** · Spring Data JPA · Flyway · Sprin
 - Docker (perfil `prod`, PostgreSQL + Caddy HTTPS): `docker compose up -d --build` — exige `.env` (ver `.env.example`: `DB_USER`, `DB_PASSWORD`, `ADMIN_PASSWORD`, `DOMAIN`). O app não publica porta; acesso só pelo Caddy.
 - Swagger: `/swagger-ui.html` · Health: `/actuator/health` · Console H2 (dev, ADMIN): `/h2-console`
 - Backup do banco: `scripts/backup.sh`
+- Frontend (`frontend/`): `npm run dev` (5173, proxy `/api` → 8080), `npm test` (vitest), `npm run build` (`tsc` strict + Vite)
 
 ## Arquitetura
 
@@ -26,6 +27,7 @@ Camadas em `com.estoque`: `web` (controllers + `ApiExceptionHandler`) → `servi
 - **Cancelamento e devolução** (`DevolucaoService`, regras em `Venda.cancelar/devolver`): só ADMIN; a venda nunca é apagada. Travas: caixa do reembolso → venda → produtos (id). Estorno por `EstoqueService.aplicar` (ENTRADA, origem `VENDA`). Valor líquido por item com rateio do desconto da venda (`Venda.liquidosPorItem`). Comprovante não fiscal em `service/Comprovante` (HTML com escape).
 - **Segurança**: permissões por perfil (ADMIN, ESTOQUE, VENDAS, CAIXA) ficam todas em `config/SecurityConfig.java`, por rota/método — a primeira regra que casa vence, então as específicas vêm antes. `AdminBootstrap` cria o `admin` na primeira execução (senha ≥ 8 caracteres de `ADMIN_PASSWORD`).
 - **Relatórios**: Curva ABC soma no banco e classifica em Java puro (`service/CurvaAbc`, testável sem banco). CSV via `util/Csv` (formato Excel pt-BR: `;`, vírgula decimal, UTF-8 com BOM, proteção contra injeção de fórmulas).
+- **Frontend** (React + TS + Vite, poucas dependências): toda chamada passa por `src/api/cliente.ts` (HTTP Basic + `X-Requested-With`, erros RFC 7807 → `ErroApi`); tipos dos DTOs à mão em `api/tipos.ts`; menu por perfil em `auth/permissoes.ts` (espelho do `SecurityConfig`, só conforto); dinheiro em centavos e quantidade em milésimos (`util/`). Lógica em funções puras testadas com vitest. Em produção o Caddy serve `dist/` e faz proxy de `/api` (etapa 7).
 - **Testes**: unitários de domínio em `src/test/.../model` e `CurvaAbcTest`; integração herda `IntegrationTestBase` (`@SpringBootTest` + MockMvc, contexto único compartilhado, limpa as tabelas via JDBC em cada teste e tem helpers `produto/entrada/saida/saldo`). Novas tabelas precisam entrar na limpeza de `limparBanco()`.
 
 ## Regras do projeto

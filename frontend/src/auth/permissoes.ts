@@ -1,0 +1,56 @@
+/**
+ * Espelho do SecurityConfig, só para mostrar ou esconder telas e botões.
+ * A barreira real é a API: o que aparece aqui por engano ainda recebe 403.
+ */
+import type { Perfil } from '../api/tipos';
+
+export type Tela =
+  | 'venda'
+  | 'caixa'
+  | 'vendas'
+  | 'produtos'
+  | 'ordens'
+  | 'relatorios'
+  | 'usuarios'
+  | 'auditoria';
+
+const TELAS: Record<Tela, readonly Perfil[]> = {
+  venda: ['ADMIN', 'VENDAS', 'CAIXA'],
+  caixa: ['ADMIN', 'VENDAS', 'CAIXA'],
+  vendas: ['ADMIN', 'VENDAS', 'CAIXA'], // o CAIXA vê só as próprias (filtro na API)
+  // a API deixa o CAIXA consultar produtos, mas ele busca pela tela de venda; menu enxuto no balcão
+  produtos: ['ADMIN', 'ESTOQUE', 'VENDAS'],
+  ordens: ['ADMIN', 'ESTOQUE', 'VENDAS'],
+  relatorios: ['ADMIN', 'ESTOQUE', 'VENDAS'], // VENDAS: baixo estoque e vendas; ESTOQUE: estoque e Curva ABC
+  usuarios: ['ADMIN'],
+  auditoria: ['ADMIN'],
+};
+
+export type Acao =
+  | 'alterarPreco'
+  | 'descontoAcimaDoLimite'
+  | 'cancelarVenda'
+  | 'verCusto'
+  | 'editarProduto';
+
+/** Tabela da seção 5 do escopo do PDV. */
+const ACOES: Record<Acao, readonly Perfil[]> = {
+  alterarPreco: ['ADMIN'],
+  descontoAcimaDoLimite: ['ADMIN'],
+  cancelarVenda: ['ADMIN'], // e devolução
+  verCusto: ['ADMIN', 'ESTOQUE'],
+  editarProduto: ['ADMIN', 'ESTOQUE'],
+};
+
+export function podeAcessar(perfil: Perfil, tela: Tela): boolean {
+  return TELAS[tela].includes(perfil);
+}
+
+export function pode(perfil: Perfil, acao: Acao): boolean {
+  return ACOES[acao].includes(perfil);
+}
+
+/** Para onde vai depois do login. */
+export function telaInicial(perfil: Perfil): Tela {
+  return perfil === 'ESTOQUE' ? 'produtos' : 'venda';
+}

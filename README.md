@@ -17,6 +17,14 @@ mvn spring-boot:run
 ```
 **Testes** (H2, não precisam de Docker): `mvn test`
 
+**Interface web em dev** (React + TypeScript + Vite, pasta `frontend/`; Node 22.12 ou mais novo). Com o backend rodando (`mvn spring-boot:run`), em outro terminal:
+```bash
+cd frontend
+npm ci          # primeira vez
+npm run dev     # http://localhost:5173 (o Vite repassa /api ao Spring na 8080)
+```
+Testes da interface: `npm test` · checagem de tipos e build de produção: `npm run build` (gera `frontend/dist`).
+
 | O quê | URL |
 |---|---|
 | Swagger UI | http://localhost:8080/swagger-ui.html |
@@ -25,7 +33,9 @@ mvn spring-boot:run
 
 ## Autenticação e perfis
 
-Todas as chamadas exigem login (HTTP Basic). Na primeira execução é criado o usuário `admin`, com a senha de `ADMIN_PASSWORD` (em dev, `admin123`).
+Todas as chamadas exigem login (HTTP Basic). Na primeira execução é criado o usuário `admin`, com a senha de `ADMIN_PASSWORD` (em dev, `admin123`). `GET /api/me` devolve login, nome e perfil de quem está logado (qualquer perfil).
+
+A interface web usa o mesmo HTTP Basic e manda `X-Requested-With: XMLHttpRequest`: com esse cabeçalho, o 401 vem sem `WWW-Authenticate` e o navegador não abre a janela de login dele.
 
 | Perfil | Permissões |
 |---|---|

@@ -153,5 +153,40 @@ Testes: 202, sem falhas (eram 168).
 - As migrações V5, V6 e V7 foram testadas só no H2. Antes do deploy, rodar contra um PostgreSQL descartável.
 - Etapa 3: o código de barras ainda falta e entra como **V8**, a partir desta branch.
 
+## Etapa 5: Interface (em andamento, branch `etapa5/interface`, criada a partir de `etapa4/caixa`)
+
+### 5A. Arquitetura do frontend (concluído em 2026-12-01; plano aprovado)
+
+| Commit | O que mudou |
+|--------|-------------|
+| `0911d1f` | `GET /api/me` (login, nome, perfil) para qualquer perfil logado. `MeIntegrationTest`: cada perfil recebe o próprio; com `X-Requested-With`, o 401 vem sem `WWW-Authenticate`. |
+| (este) | `frontend/`: Vite + React + TypeScript strict. Cliente HTTP, login, sessão, menu por perfil e páginas vazias. |
+
+Testes: backend 206, sem falhas (eram 202). Frontend 53 (vitest), sem falhas.
+Conferido pelo proxy do Vite, com o backend em dev: login válido, senha errada (401 sem desafio), 429 após 5 erros e F5 numa rota do React.
+
+### Decisões (aprovadas em 2026-12-01)
+- **Autenticação: HTTP Basic, como a API já faz.** Sem token nem sessão no servidor. O token exigiria tabela ou dependência nova, expiração, revogação e reabrir CSRF, o que não compensa com poucos terminais. Se a meta de "item em menos de 1 s" apertar por causa do BCrypt em toda requisição, a troca fica só em `frontend/src/api/cliente.ts`.
+  - Credenciais em memória e em `sessionStorage` (sobrevive ao F5, some ao fechar a aba; nunca `localStorage`).
+  - `X-Requested-With: XMLHttpRequest` em toda chamada: sem a janela de login nativa.
+  - 401 numa chamada da sessão volta ao login. Logout automático após 30 min sem teclado ou mouse (`auth/inatividade.ts`), porque o terminal é compartilhado.
+  - O risco do Basic no navegador é XSS (o script lê a senha): nada de `dangerouslySetInnerHTML` e CSP rígida no Caddy.
+- **Caddy serve os estáticos e faz proxy só da API.** O Spring não serve o frontend. Configuração decidida, para implementar na **etapa 7**:
+  - `handle` para `/api/*`, `/actuator/health`, `/swagger-ui*` e `/v3/api-docs*` → `reverse_proxy app:8080`.
+  - Demais caminhos: `root /srv`, `try_files {path} /index.html`, `file_server`. `/assets/*` com cache `immutable`; `index.html` com `no-cache`.
+  - CSP só no bloco do frontend (`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'`...). O comprovante mantém a CSP própria.
+  - Imagem `Dockerfile.proxy` multi-stage: `node` faz `npm ci && npm run build`, `caddy:2-alpine` copia `dist/` para `/srv`. O serviço `proxy` do compose passa a usar `build:`.
+- **Em dev**, o Vite (5173) repassa `/api` ao Spring (8080): mesma origem, sem CORS.
+- **Dependências**: `react`, `react-dom`, `react-router` (produção); `vite`, `@vitejs/plugin-react`, `typescript`, `@types/react*`, `vitest` (desenvolvimento). Versões exatas no `package.json`, com o `package-lock.json` no Git. Ficaram de fora: axios, gerenciador de estado, React Query, biblioteca de componentes ou CSS, de formulário, de datas e de dinheiro, gerador de tipos e ESLint.
+  - `react-router` na **7.18**, não na 8: a 8 exige Node ≥ 22.22, e a máquina de dev tem 22.13. Subir de versão quando o Node for atualizado.
+- **Dinheiro e quantidade no navegador** em inteiros (centavos e milésimos; `util/dinheiro.ts` e `util/quantidade.ts`), só para a prévia. Quem decide o valor é a API. `subtotal` usa `BigInt` e arredonda meio para cima, como `Dinheiro.de`.
+- **Menu por perfil** em `auth/permissoes.ts`, espelho do `SecurityConfig` só para conforto. O CAIXA vê Venda, Caixa e Vendas (as próprias). A consulta de produtos dele é pela tela de venda.
+- **Comprovante e CSV** são buscados com `fetch` (precisam do Basic): o comprovante vai num `<iframe srcdoc sandbox>` com `print()`, e o CSV vira download por `Blob` (`api.texto` e `api.baixar`).
+
+### Pendências
+- 5B: tela de venda (escopo 4.7). A falta de estoque vem como texto único no `detail` do 422. Avaliar uma propriedade `faltas` estruturada para destacar os itens.
+- 5C: telas de gestão. A tela de clientes depende de `/api/clientes`, que ainda não existe.
+- O código de barras no produto (etapa 3, V8) continua pendente e é pré-requisito do leitor na 5B.
+
 ## Próximo passo
-Código de barras no produto (etapa 3, migração V8), que fecha o critério da fase 1 do escopo ("produto localizado pelo leitor"). Depois, a etapa 5 (interface), a partir de `etapa4/caixa`.
+Código de barras no produto (etapa 3, migração V8), pré-requisito do leitor. Depois, a 5B (tela de venda) nesta branch.
