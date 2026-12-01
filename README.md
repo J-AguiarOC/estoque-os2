@@ -54,7 +54,8 @@ Nos exemplos com `curl`, use `-u USUARIO` (o curl pede a senha). Em produção, 
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST/GET | `/api/produtos` | criar / listar (paginado, `?q=` filtra por nome ou SKU) |
+| POST/GET | `/api/produtos` | criar / listar (paginado, `?q=` filtra por parte do nome, parte do SKU ou código de barras exato) |
+| GET | `/api/produtos/codigo/{codigoBarras}` | produto ativo pelo código de barras (leitor da tela de venda; todos os perfis) |
 | GET/PUT/DELETE | `/api/produtos/{id}` | detalhe / atualizar / inativar (exclusão lógica) |
 | POST/GET | `/api/produtos/{id}/movimentacoes` | registrar ENTRADA/SAIDA / histórico (kardex) |
 | POST/GET | `/api/ordens-servico` | criar / listar (`?status=`) |
@@ -113,7 +114,8 @@ curl -u admin -X POST localhost:8080/api/vendas -H 'Content-Type: application/js
 - **Curva ABC**: soma feita no banco (`valor_total` gravado na movimentação, índice por tipo+data); classificação em Java puro (`CurvaAbc`), testável sem banco. Um item entra na classe pelo % acumulado *antes* dele, então o item que cruza 80% continua em A.
 - **Schema só por Flyway** (`ddl-auto: none`), SQL portável entre PostgreSQL e H2.
 - **API devolve DTOs** (nunca entidades), `open-in-view` desligado, listagem de OS sem tocar nos itens, detalhe em uma consulta (`@EntityGraph`).
-- **Erros em RFC 7807** (`application/problem+json`): 400 validação (com `erros` por campo), 404, 409 (SKU duplicado/concorrência), 422 (regra de negócio).
+- **Erros em RFC 7807** (`application/problem+json`): 400 validação (com `erros` por campo), 404, 409 (SKU ou código de barras duplicado/concorrência), 422 (regra de negócio). O 422 de estoque insuficiente (venda e OS) traz também `faltas: [{produtoId, sku, nome, unidade, disponivel, necessario}]`.
+- **Código de barras** (`codigoBarras`): opcional, único, de 8 a 14 dígitos, guardado como texto (zeros à esquerda contam). Ao atualizar o produto, omitido mantém o atual e `""` remove.
 - CSV pronto para Excel pt-BR (`;`, vírgula decimal, UTF-8 com BOM) e protegido contra injeção de fórmulas.
 
 ## Próximos passos sugeridos

@@ -151,7 +151,7 @@ Testes: 202, sem falhas (eram 168).
 - `GET /api/vendas` com filtros e os relatórios de vendas, cancelamentos e devoluções: etapa 6.
 - Nome da loja no comprovante: ainda não existe configuração; o cabeçalho é "COMPROVANTE DE VENDA".
 - As migrações V5, V6 e V7 foram testadas só no H2. Antes do deploy, rodar contra um PostgreSQL descartável.
-- Etapa 3: o código de barras ainda falta e entra como **V8**, a partir desta branch.
+- ~~Etapa 3: o código de barras ainda falta e entra como **V8**~~ (feito na etapa 5, commit `aa9bedd`).
 
 ## Etapa 5: Interface (em andamento, branch `etapa5/interface`, criada a partir de `etapa4/caixa`)
 
@@ -160,7 +160,7 @@ Testes: 202, sem falhas (eram 168).
 | Commit | O que mudou |
 |--------|-------------|
 | `0911d1f` | `GET /api/me` (login, nome, perfil) para qualquer perfil logado. `MeIntegrationTest`: cada perfil recebe o próprio; com `X-Requested-With`, o 401 vem sem `WWW-Authenticate`. |
-| (este) | `frontend/`: Vite + React + TypeScript strict. Cliente HTTP, login, sessão, menu por perfil e páginas vazias. |
+| `99e947c` | `frontend/`: Vite + React + TypeScript strict. Cliente HTTP, login, sessão, menu por perfil e páginas vazias. |
 
 Testes: backend 206, sem falhas (eram 202). Frontend 53 (vitest), sem falhas.
 Conferido pelo proxy do Vite, com o backend em dev: login válido, senha errada (401 sem desafio), 429 após 5 erros e F5 numa rota do React.
@@ -183,10 +183,66 @@ Conferido pelo proxy do Vite, com o backend em dev: login válido, senha errada 
 - **Menu por perfil** em `auth/permissoes.ts`, espelho do `SecurityConfig` só para conforto. O CAIXA vê Venda, Caixa e Vendas (as próprias). A consulta de produtos dele é pela tela de venda.
 - **Comprovante e CSV** são buscados com `fetch` (precisam do Basic): o comprovante vai num `<iframe srcdoc sandbox>` com `print()`, e o CSV vira download por `Blob` (`api.texto` e `api.baixar`).
 
+### 5B. Tela de venda (concluído em 2026-12-01; plano aprovado, com a V8 antes)
+
+| Commit | O que mudou |
+|--------|-------------|
+| `aa9bedd` | **V8 (etapa 3)**: `produtos.codigo_barras`, opcional, único, de 8 a 14 dígitos (texto; zeros à esquerda contam), com UNIQUE e CHECK. `GET /api/produtos/codigo/{codigo}` (produto ativo, todos os perfis) e `?q=` casando o código exato. Repetido 409, formato inválido 400. Testes: `CodigoBarrasIntegrationTest`, `MigracaoV8Test`, `ProdutoTest`. |
+| `5fceada` | 422 de estoque insuficiente com a lista `faltas` (`EstoqueInsuficienteException`), na venda e na OS. O `detail` não mudou. |
+| `c8aba67` | Tela de venda (`frontend/src/paginas/venda/`). |
+
+Testes: backend 216, sem falhas (eram 206). Frontend 90, sem falhas (eram 53).
+Conferido pelo proxy do Vite, com o backend em dev:
+- o leitor encontra produto com zeros à esquerda;
+- o 422 traz `faltas`;
+- a venda mista sai com troco;
+- o reenvio com a mesma chave dá 200 `Idempotent-Replayed`;
+- o comprovante abre;
+- o CAIXA não recebe custo.
+
+A tela em si (cliques e teclas no navegador) **não** foi testada por mim: está no roteiro manual abaixo.
+
+Como a tela funciona:
+- **Campo de código sempre focado.** Enter: só dígitos de 8 a 14 vão à rota do leitor; o resto, à busca. SKU exato ou resultado único entra direto; vários abrem a lista (↑/↓, Enter, Esc). `5*código` = 5 unidades. O mesmo produto soma na linha. As leituras entram em fila, para o leitor rápido não perder código.
+- **Lista**: quantidade e desconto (R$ ou %) editáveis; preço editável só para o ADMIN (o campo fica amarelo quando difere da tabela).
+- **Pagamento (F4)**: 1 Dinheiro, 2 PIX, 3 Débito, 4 Crédito; o valor vem com o que falta. Enter inclui; Enter (ou F4) finaliza; Backspace tira o último. Mostra pago, falta e troco, com as regras de `Venda.receber`.
+- **Idempotência**: a chave é gerada na primeira tentativa e reusada enquanto o pedido for o mesmo (fica no rascunho, então vale até depois de um F5). O botão trava durante o envio.
+- **Estoque insuficiente**: faixa vermelha com cada item (disponível × na venda), linhas em vermelho e "Ajustar ao disponível".
+- **Venda concluída**: número, total e troco; Enter imprime o comprovante (iframe isolado + `print()`), Esc ou a próxima leitura começam outra venda.
+- **Sem caixa aberto**, a própria tela pede o fundo de troco e abre o caixa.
+- **Rascunho** da venda no `sessionStorage` da aba, por login; apagado ao concluir e ao sair.
+
+### Decisões (2026-12-01)
+- **Atalhos**: F2 buscar, F3 quantidade, F8 desconto da venda, F4 pagamento/finalizar, ↑/↓ item, Esc cancela o item selecionado (Ctrl+Z desfaz), Esc antes fecha o que estiver aberto ou limpa o campo. F1, F5, F6 e F7 ficam de fora (o navegador usa).
+- **Código de barras sem conferir o dígito verificador**: etiquetas internas da loja podem não seguir o EAN. Ao atualizar o produto, `codigoBarras` omitido mantém o atual e `""` remove (como a `unidade`, para um cliente antigo não apagar o código).
+- **CHECK com `REGEXP_LIKE`**: existe no H2 e no PostgreSQL 15+. O compose usa o 16; um PostgreSQL mais antigo não aplica a V8.
+- **Chave de idempotência** com `crypto.getRandomValues` (32 hex), não `randomUUID`, que só existe em HTTPS ou localhost (um caixa acessando o dev pela rede local quebraria).
+
+### Roteiro de teste manual
+Preparação (uma vez): `mvn spring-boot:run` e, em outro terminal, `cd frontend && npm run dev`. Abrir http://localhost:5173 e entrar como `admin` / `admin123`. Pelo Swagger (http://localhost:8080/swagger-ui.html, Authorize com admin):
+- 3 produtos: um UN com `codigoBarras` (ex.: `7891234567895`), um UN sem código e um `M` (metro);
+- ENTRADA de 10 em cada;
+- um usuário CAIXA (`POST /api/usuarios`, ex.: `caixa1` / `Balcao2026x`).
+
+1. **Abrir caixa**: entre como `caixa1`. A tela pede o fundo de troco; informe 100,00.
+2. **Leitor**: com o cursor em qualquer lugar da tela, leia o código (ou digite `7891234567895` + Enter). O item entra com 1 UN; ler de novo soma 2 na mesma linha.
+3. **SKU e nome**: digite o SKU exato + Enter (entra direto). Digite parte do nome comum a dois produtos + Enter: abre a lista; escolha com ↓ e Enter.
+4. **Multiplicador**: `3*` + código. Num produto UN, `1,5*` + código mostra o aviso de quantidade inválida.
+5. **Quantidade**: F3, digite `5`, Enter. O total da linha muda e o foco volta ao código.
+6. **Cancelar item**: ↑/↓ para escolher, Esc remove (aviso "Ctrl+Z desfaz"), Ctrl+Z devolve.
+7. **Desconto**: no desconto do item, `10%` + Enter; F8 e `2,00` + Enter no desconto da venda. Como CAIXA, um desconto acima de 10% da venda é recusado pela API ao finalizar, com a mensagem dela. Como `caixa1`, o preço não é editável.
+8. **Pagamento misto com troco**: F4, `3` (Débito), ajuste para um valor menor que o total, Enter; `1` (Dinheiro), digite um valor acima do que falta, Enter. Confira falta 0 e o troco; Enter finaliza.
+9. **Duplo Enter**: repita uma venda e tecle Enter várias vezes rápido no pagamento. Só um número de venda é gerado. Confira em `GET /api/caixas/atual` ou pelo saldo do produto.
+10. **Comprovante**: no aviso "Venda nº N concluída", Enter abre a impressão (80 mm, com "não possui valor fiscal").
+11. **Estoque insuficiente**: inclua `20*` + código de um produto com saldo menor e finalize. A faixa vermelha mostra disponível × na venda e a linha fica vermelha. Nada foi baixado (confira o saldo). "Ajustar ao disponível" corrige a quantidade.
+12. **F5 no meio da venda**: os itens continuam. Sair (ou 30 min parado) apaga o rascunho.
+13. **ADMIN**: entre como admin e abra o caixa dele. O preço é editável (campo amarelo quando difere) e o desconto acima de 10% passa.
+
 ### Pendências
-- 5B: tela de venda (escopo 4.7). A falta de estoque vem como texto único no `detail` do 422. Avaliar uma propriedade `faltas` estruturada para destacar os itens.
-- 5C: telas de gestão. A tela de clientes depende de `/api/clientes`, que ainda não existe.
-- O código de barras no produto (etapa 3, V8) continua pendente e é pré-requisito do leitor na 5B.
+- 5C: telas de gestão (produtos com o campo de código de barras, caixa com sangria/suprimento/fechamento, histórico de vendas). A tela de clientes depende de `/api/clientes`, que ainda não existe.
+- Cliente na venda (escopo 4.2): depende de `/api/clientes`.
+- A V8 foi testada só no H2 (`MigracaoV8Test` aceita `-Dmigracao.url=jdbc:postgresql://...`). Rodar contra um PostgreSQL descartável antes do deploy, junto com V5–V7.
+- Testar com o leitor e a impressora reais da loja (escopo, seção 10). Leitores costumam vir configurados para mandar Enter no fim; se o da loja mandar Tab, reconfigurar o leitor.
 
 ## Próximo passo
-Código de barras no produto (etapa 3, migração V8), pré-requisito do leitor. Depois, a 5B (tela de venda) nesta branch.
+Rodar o roteiro manual acima. Depois, a 5C (telas de gestão) nesta branch.
