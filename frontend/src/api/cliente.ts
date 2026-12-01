@@ -2,7 +2,7 @@
  * Único ponto de acesso à API. Autenticação HTTP Basic em toda chamada (decisão da etapa 5A):
  * se um dia trocarmos por token, só este arquivo muda.
  */
-import type { ProblemDetail } from './tipos';
+import type { FaltaEstoque, ProblemDetail } from './tipos';
 
 export interface Credenciais {
   login: string;
@@ -14,12 +14,15 @@ export class ErroApi extends Error {
   readonly status: number;
   /** 400: mensagem por campo */
   readonly erros: Record<string, string>;
+  /** 422 de estoque insuficiente: um item por produto em falta */
+  readonly faltas: FaltaEstoque[];
 
-  constructor(status: number, mensagem: string, erros: Record<string, string> = {}) {
+  constructor(status: number, mensagem: string, erros: Record<string, string> = {}, faltas: FaltaEstoque[] = []) {
     super(mensagem);
     this.name = 'ErroApi';
     this.status = status;
     this.erros = erros;
+    this.faltas = faltas;
   }
 }
 
@@ -100,7 +103,7 @@ async function erroDe(resposta: Response): Promise<ErroApi> {
   }
   const mensagem =
     problema.detail ?? MENSAGEM_PADRAO[resposta.status] ?? `Erro ${resposta.status} no servidor.`;
-  return new ErroApi(resposta.status, mensagem, problema.erros ?? {});
+  return new ErroApi(resposta.status, mensagem, problema.erros ?? {}, problema.faltas ?? []);
 }
 
 async function json<T>(metodo: string, caminho: string, opcoes: Opcoes = {}): Promise<T> {

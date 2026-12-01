@@ -47,6 +47,15 @@ describe('api', () => {
     expect(erro).toMatchObject({ status: 400, message: 'Corrija os campos informados', erros: { senha: 'fraca' } });
   });
 
+  it('traz a lista de faltas do 422 de estoque insuficiente', async () => {
+    const falta = { produtoId: 7, sku: 'POR-1', nome: 'Porca', unidade: 'UN', disponivel: 1, necessario: 3 };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(resposta(422, { status: 422, detail: 'Estoque insuficiente: ...', faltas: [falta] })),
+    );
+    await expect(api.post('/api/vendas', {})).rejects.toMatchObject({ status: 422, faltas: [falta] });
+  });
+
   it('usa mensagem padrão quando o corpo não é Problem Details', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resposta(403, undefined, 'text/plain')));
     await expect(api.get('/api/usuarios')).rejects.toMatchObject({

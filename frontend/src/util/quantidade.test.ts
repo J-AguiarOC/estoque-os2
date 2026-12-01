@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatarQuantidade, lerQuantidade, subtotal } from './quantidade';
+import { formatarQuantidade, lerQuantidade, quantidadeParaEdicao, subtotal } from './quantidade';
 
 describe('lerQuantidade', () => {
   it('lê inteiros e frações com vírgula ou ponto', () => {
@@ -32,6 +32,15 @@ describe('subtotal', () => {
   it('não perde precisão quando o produto intermediário passa de 2^53', () => {
     // 1.000.000.001 × 9.999.999 = 9.999.999.009.999.999 (> Number.MAX_SAFE_INTEGER)
     expect(subtotal(1_000_000_001, 9_999_999)).toBe(9_999_999_010_000);
+  });
+});
+
+describe('quantidadeParaEdicao', () => {
+  it('sem milhar, volta a ser lida igual', () => {
+    expect(quantidadeParaEdicao(1500)).toBe('1,5');
+    expect(quantidadeParaEdicao(12000)).toBe('12');
+    expect(quantidadeParaEdicao(1234567)).toBe('1234,567');
+    expect(lerQuantidade(quantidadeParaEdicao(1234567), 'KG')).toBe(1234567);
   });
 });
 

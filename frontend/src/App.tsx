@@ -1,11 +1,18 @@
+import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { useAuth, useUsuario } from './auth/AuthContext';
-import { telaInicial } from './auth/permissoes';
+import { telaInicial, type Tela } from './auth/permissoes';
 import { RotaProtegida } from './auth/RotaProtegida';
 import { Layout } from './componentes/Layout';
 import { EmConstrucao } from './paginas/EmConstrucao';
 import { Login } from './paginas/Login';
+import { TelaVenda } from './paginas/venda/TelaVenda';
 import { caminhoDe, TELAS } from './telas';
+
+/** Telas prontas; as demais mostram "em construção" (5C). */
+const PAGINAS: Partial<Record<Tela, ReactNode>> = {
+  venda: <TelaVenda />,
+};
 
 function Inicio() {
   return <Navigate to={caminhoDe(telaInicial(useUsuario().perfil))} replace />;
@@ -32,7 +39,7 @@ export function App() {
             path={t.caminho}
             element={
               <RotaProtegida tela={t.tela}>
-                <EmConstrucao titulo={t.titulo} />
+                {PAGINAS[t.tela] ?? <EmConstrucao titulo={t.titulo} />}
               </RotaProtegida>
             }
           />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centavosParaApi, formatarDinheiro, lerDinheiro, paraCentavos } from './dinheiro';
+import { centavosParaApi, dinheiroParaEdicao, formatarDinheiro, lerDinheiro, paraCentavos } from './dinheiro';
 
 /** Intl usa espaço não separável depois de "R$". */
 const semNbsp = (s: string) => s.replace(/\s/g, ' ');
@@ -38,6 +38,16 @@ describe('conversões com a API', () => {
     expect(paraCentavos(1.01)).toBe(101);
     expect(centavosParaApi(1250)).toBe(12.5);
     expect(JSON.stringify(centavosParaApi(123456789))).toBe('1234567.89');
+  });
+});
+
+describe('dinheiroParaEdicao', () => {
+  it('volta a ser lido igual por lerDinheiro', () => {
+    for (const c of [0, 5, 1250, 123456, 100000000]) {
+      expect(lerDinheiro(dinheiroParaEdicao(c))).toBe(c);
+    }
+    expect(dinheiroParaEdicao(123456)).toBe('1234,56');
+    expect(dinheiroParaEdicao(5)).toBe('0,05');
   });
 });
 

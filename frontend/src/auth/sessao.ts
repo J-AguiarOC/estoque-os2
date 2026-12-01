@@ -32,9 +32,12 @@ export function salvarSessao(c: Credenciais): void {
   }
 }
 
+/** Apaga as credenciais e tudo o que a aplicação guardou na aba (ex.: venda em andamento). */
 export function apagarSessao(): void {
   try {
-    sessionStorage.removeItem(CHAVE);
+    for (const k of Object.keys(sessionStorage)) {
+      if (k.startsWith('estoque-os.')) sessionStorage.removeItem(k);
+    }
   } catch {
     // nada a apagar
   }

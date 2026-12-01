@@ -40,6 +40,12 @@ export function subtotal(precoCentavos: number, milesimos: number): number {
 }
 
 const FORMATO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
+const EDICAO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3, useGrouping: false });
+
+/** Texto para editar num campo: 1500 → "1,5"; 12000 → "12". */
+export function quantidadeParaEdicao(milesimos: number): string {
+  return EDICAO.format(milesimos / 1000);
+}
 
 /** "1,5 KG", "3 UN" */
 export function formatarQuantidade(milesimos: number, unidade: UnidadeMedida): string {

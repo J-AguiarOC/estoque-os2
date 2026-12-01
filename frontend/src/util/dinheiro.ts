@@ -20,6 +20,13 @@ export function formatarDinheiro(centavos: number): string {
   return FORMATO.format(centavos / 100);
 }
 
+/** Texto para editar num campo: 1250 → "12,50" (sem "R$" nem separador de milhar). */
+export function dinheiroParaEdicao(centavos: number): string {
+  const sinal = centavos < 0 ? '-' : '';
+  const abs = Math.abs(centavos);
+  return `${sinal}${Math.trunc(abs / 100)},${String(abs % 100).padStart(2, '0')}`;
+}
+
 /**
  * Lê o que o operador digitou, em centavos; null se não for um valor válido.
  * Aceita "12", "12,5", "1.234,56", "R$ 12,50" e, sem vírgula, ponto decimal com 1 ou 2 casas ("12.50").

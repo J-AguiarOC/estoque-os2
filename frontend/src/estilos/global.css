@@ -215,3 +215,380 @@ button.secundario:hover:not(:disabled) {
   flex: 1;
   padding: var(--espaco) 24px;
 }
+
+/* ---------- comuns ---------- */
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 8px;
+}
+
+kbd {
+  font: 600 0.75rem/1 ui-monospace, Consolas, monospace;
+  padding: 2px 5px;
+  border: 1px solid currentColor;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--cor-suave);
+  position: sticky;
+  top: 0;
+  background: var(--cor-superficie);
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.invalido,
+input[aria-invalid='true'] {
+  border-color: var(--cor-erro);
+  background: var(--cor-erro-fundo);
+}
+
+button.remover {
+  padding: 0 8px;
+  font-size: 1.2rem;
+  line-height: 1.4;
+  background: transparent;
+  color: var(--cor-suave);
+  border-color: transparent;
+}
+
+button.remover:hover:not(:disabled) {
+  color: var(--cor-erro);
+  background: var(--cor-erro-fundo);
+}
+
+.abrir-caixa {
+  margin: 40px auto;
+}
+
+/* ---------- tela de venda ---------- */
+.conteudo:has(.tela-venda) {
+  padding: 12px 16px;
+}
+
+.tela-venda {
+  --cor-verde: #067647;
+  --cor-verde-fundo: #ecfdf3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px 16px;
+  height: calc(100vh - 48px - 24px);
+  min-height: 560px;
+}
+
+.venda-principal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.barra-caixa {
+  font-size: 0.85rem;
+}
+
+.campo-codigo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.campo-codigo label {
+  font-weight: 600;
+}
+
+.campo-codigo input {
+  font-size: 1.35rem;
+  padding: 10px 12px;
+  border-width: 2px;
+  border-color: var(--cor-primaria);
+}
+
+.resultados-busca {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  overflow: auto;
+  margin-top: 4px;
+  padding: 8px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+}
+
+.resultados-busca p {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+}
+
+.resultados-busca tr,
+.lista-itens tr {
+  cursor: pointer;
+}
+
+tr.selecionada td {
+  background: color-mix(in srgb, var(--cor-primaria) 12%, var(--cor-superficie));
+}
+
+.lista-itens {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+.lista-itens td {
+  padding: 4px 8px;
+}
+
+.lista-itens .sku {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.lista-itens .nome {
+  width: 100%;
+}
+
+.lista-itens .total-linha {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lista-itens tr.falta td {
+  background: var(--cor-erro-fundo);
+  color: var(--cor-erro);
+}
+
+.lista-itens tr.falta.selecionada td {
+  box-shadow: inset 0 2px 0 var(--cor-erro), inset 0 -2px 0 var(--cor-erro);
+}
+
+.campo-edicao {
+  width: 7.5em;
+  padding: 3px 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.campo-edicao.qtd {
+  width: 6em;
+}
+
+.campo-edicao.alterado {
+  border-color: var(--cor-aviso);
+  background: var(--cor-aviso-fundo);
+}
+
+.lista-vazia {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border: 2px dashed var(--cor-borda);
+  border-radius: var(--raio);
+  color: var(--cor-suave);
+}
+
+.lista-vazia p {
+  margin: 4px;
+}
+
+.painel-totais {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  overflow: auto;
+}
+
+.painel-totais dl,
+.painel-pagamento dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0;
+}
+
+.painel-totais dd,
+.painel-pagamento dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px;
+  border-radius: var(--raio);
+  background: var(--cor-topo);
+  color: var(--cor-topo-texto);
+}
+
+.total strong {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.problemas {
+  margin: 0;
+  padding-left: 28px;
+}
+
+button.pagar {
+  font-size: 1.15rem;
+  padding: 12px;
+}
+
+.dica {
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.atalhos {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 0.85rem;
+}
+
+.venda-concluida {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--cor-verde);
+  border-radius: var(--raio);
+  background: var(--cor-verde-fundo);
+  color: var(--cor-verde);
+}
+
+.venda-concluida p {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.venda-concluida .troco {
+  font-weight: 700;
+  font-size: 1.4rem;
+}
+
+.acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.falta-estoque {
+  padding: 14px 16px;
+  border: 2px solid var(--cor-erro);
+  border-radius: var(--raio);
+  background: var(--cor-erro-fundo);
+  color: var(--cor-erro);
+}
+
+.falta-estoque p,
+.falta-estoque ul {
+  margin: 0 0 10px;
+}
+
+.falta-estoque button:not(.secundario) {
+  background: var(--cor-erro);
+  border-color: var(--cor-erro);
+}
+
+/* ---------- pagamento ---------- */
+.sobreposicao {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(15 20 30 / 0.45);
+}
+
+.painel-pagamento {
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--cor-superficie);
+  border-radius: 10px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.25);
+}
+
+.painel-pagamento:focus {
+  outline: none;
+}
+
+.formas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.formas button.ativa {
+  outline: 3px solid color-mix(in srgb, var(--cor-primaria) 45%, transparent);
+}
+
+.painel-pagamento .valor input {
+  font-size: 1.3rem;
+  text-align: right;
+}
+
+.painel-pagamento dd.falta {
+  color: var(--cor-erro);
+  font-weight: 700;
+}
+
+.painel-pagamento dd.troco {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--cor-verde, #067647);
+}
+
+.painel-pagamento .acoes {
+  justify-content: flex-end;
+}
