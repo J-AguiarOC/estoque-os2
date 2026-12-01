@@ -15,13 +15,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Banco H2 próprio (fora do contexto Spring): sobe até a V3, grava dados com quantidades
  * inteiras como em produção, aplica a V4 e confere que nada se perdeu.
+ * Para rodar contra um PostgreSQL vazio: {@code mvn test -Dtest=MigracaoV4Test
+ * -Dmigracao.url=jdbc:postgresql://localhost:5432/teste -Dmigracao.usuario=... -Dmigracao.senha=...}
  */
 class MigracaoV4Test {
 
     @Test
     void v4ConverteQuantidadesInteirasSemPerdaEMarcaProdutosComoUN() {
         DriverManagerDataSource ds = new DriverManagerDataSource(
-                "jdbc:h2:mem:migracao-v4;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", "");
+                System.getProperty("migracao.url", "jdbc:h2:mem:migracao-v4;MODE=PostgreSQL;DB_CLOSE_DELAY=-1"),
+                System.getProperty("migracao.usuario", "sa"), System.getProperty("migracao.senha", ""));
         JdbcTemplate jdbc = new JdbcTemplate(ds);
 
         migrarAte(ds, "3");
@@ -56,7 +59,7 @@ class MigracaoV4Test {
                 .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> jdbc.update("UPDATE produtos SET unidade = 'TON' WHERE id = 1"))
                 .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("CK_PRODUTOS_UNIDADE");
+                .satisfies(e -> assertThat(e.getMessage()).containsIgnoringCase("ck_produtos_unidade"));
     }
 
     private static void migrarAte(DriverManagerDataSource ds, String versao) {

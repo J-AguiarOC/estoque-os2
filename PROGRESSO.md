@@ -43,7 +43,7 @@ Testes: 79, sem falhas (eram 42 no início da etapa 1). Também conferido com `c
 
 ### Antes do deploy em produção
 - Rodar `scripts/backup.sh`. No PostgreSQL o `ALTER ... TYPE` reescreve as tabelas com lock exclusivo (segundos no volume atual): aplicar fora do horário de uso.
-- A V4 não foi testada contra PostgreSQL real nesta sessão, só no H2 (`MODE=PostgreSQL`). Conferir com `docker compose up -d --build` sobre uma cópia do banco.
+- A V4 foi testada no H2 e num PostgreSQL 16 descartável (`MigracaoV4Test` com `-Dmigracao.url=jdbc:postgresql://...`): dados preservados e CHECK mantidos. Ainda vale testar sobre uma cópia do banco de produção antes do deploy.
 
 ## Próximo passo
 Continuar a etapa 3: código de barras no produto e busca por ele (critério: um produto é encontrado pelo código de barras).
