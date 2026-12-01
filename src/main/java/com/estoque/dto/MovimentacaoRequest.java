@@ -14,7 +14,7 @@ import java.math.BigDecimal;
  */
 public record MovimentacaoRequest(
         @NotNull TipoMovimentacao tipo,
-        @NotNull @Positive Integer quantidade,
+        @NotNull @Positive @Digits(integer = 12, fraction = 3) BigDecimal quantidade,
         @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal precoUnitario,
         @Size(max = 255) String observacao) {
 }

@@ -10,6 +10,6 @@ import java.math.BigDecimal;
 /** precoUnitario opcional: se omitido, usa o preço de venda atual do produto. */
 public record ItemOrdemServicoRequest(
         @NotNull Long produtoId,
-        @NotNull @Positive Integer quantidade,
+        @NotNull @Positive @Digits(integer = 12, fraction = 3) BigDecimal quantidade,
         @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal precoUnitario) {
 }

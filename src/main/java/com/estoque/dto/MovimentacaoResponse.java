@@ -12,10 +12,10 @@ public record MovimentacaoResponse(
         Long produtoId,
         TipoMovimentacao tipo,
         OrigemMovimentacao origem,
-        int quantidade,
+        BigDecimal quantidade,
         @Custo BigDecimal precoUnitario, // ENTRADA (e saída manual) pode estar a preço de custo
         @Custo BigDecimal valorTotal,
-        int saldoApos,
+        BigDecimal saldoApos,
         Long ordemServicoId,
         String observacao,
         LocalDateTime dataMovimentacao) {

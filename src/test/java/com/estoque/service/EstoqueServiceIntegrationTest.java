@@ -29,7 +29,7 @@ class EstoqueServiceIntegrationTest extends IntegrationTestBase {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("Estoque insuficiente");
 
-        assertThat(saldo(id)).isEqualTo(5);
+        assertSaldo(id, "5");
         assertThat(movimentacaoRepository.count()).isEqualTo(1); // só a carga inicial
     }
 
@@ -40,14 +40,14 @@ class EstoqueServiceIntegrationTest extends IntegrationTestBase {
         entrada(id, 8);   // preço padrão da entrada = custo (10)
         saida(id, 3, null); // preço padrão da saída = venda (20)
 
-        assertThat(saldo(id)).isEqualTo(5);
+        assertSaldo(id, "5");
         List<MovimentacaoResponse> historico = estoqueService.historico(id, PageRequest.of(0, 10)).getContent();
         assertThat(historico).hasSize(2);
         MovimentacaoResponse ultima = historico.get(0); // mais recente primeiro
         assertThat(ultima.tipo()).isEqualTo(TipoMovimentacao.SAIDA);
         assertThat(ultima.precoUnitario()).isEqualByComparingTo("20");
         assertThat(ultima.valorTotal()).isEqualByComparingTo("60");
-        assertThat(ultima.saldoApos()).isEqualTo(5);
+        assertThat(ultima.saldoApos()).isEqualByComparingTo("5");
     }
 
     /**
@@ -67,7 +67,7 @@ class EstoqueServiceIntegrationTest extends IntegrationTestBase {
             resultados.add(pool.submit(() -> {
                 largada.await();
                 try {
-                    estoqueService.registrar(id, new MovimentacaoRequest(TipoMovimentacao.SAIDA, 1, BigDecimal.TEN, null));
+                    estoqueService.registrar(id, new MovimentacaoRequest(TipoMovimentacao.SAIDA, BigDecimal.ONE, BigDecimal.TEN, null));
                     return true;
                 } catch (RuntimeException e) {
                     return false;
@@ -84,7 +84,7 @@ class EstoqueServiceIntegrationTest extends IntegrationTestBase {
         pool.shutdown();
 
         assertThat(sucessos).isBetween(1, 5);
-        assertThat(saldo(id)).isGreaterThanOrEqualTo(0).isEqualTo(5 - sucessos);
+        assertThat(saldo(id)).isNotNegative().isEqualByComparingTo(BigDecimal.valueOf(5 - sucessos));
         assertThat(movimentacaoRepository.count()).isEqualTo(1 + sucessos);
     }
 }

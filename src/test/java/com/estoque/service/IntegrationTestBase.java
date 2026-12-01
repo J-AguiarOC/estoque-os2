@@ -15,6 +15,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 /**
  * Sobe a aplicação inteira com H2 (perfil dev, Flyway incluído).
  * Um único contexto é reaproveitado por todas as classes que herdam desta.
@@ -46,7 +48,7 @@ public abstract class IntegrationTestBase {
     /** Cria um produto e, se pedido, dá entrada no estoque. Retorna o id. */
     protected Long produto(String sku, String custo, String venda, int estoque) {
         Long id = produtoService.criar(new ProdutoRequest(sku, "Produto " + sku, null,
-                new BigDecimal(custo), new BigDecimal(venda), 0)).id();
+                new BigDecimal(custo), new BigDecimal(venda), null, null)).id();
         if (estoque > 0) {
             entrada(id, estoque);
         }
@@ -54,15 +56,29 @@ public abstract class IntegrationTestBase {
     }
 
     protected void entrada(Long produtoId, int quantidade) {
-        estoqueService.registrar(produtoId, new MovimentacaoRequest(TipoMovimentacao.ENTRADA, quantidade, null, "Carga"));
+        entrada(produtoId, String.valueOf(quantidade));
+    }
+
+    protected void entrada(Long produtoId, String quantidade) {
+        estoqueService.registrar(produtoId, new MovimentacaoRequest(TipoMovimentacao.ENTRADA,
+                new BigDecimal(quantidade), null, "Carga"));
     }
 
     protected void saida(Long produtoId, int quantidade, String preco) {
-        estoqueService.registrar(produtoId, new MovimentacaoRequest(TipoMovimentacao.SAIDA, quantidade,
+        saida(produtoId, String.valueOf(quantidade), preco);
+    }
+
+    protected void saida(Long produtoId, String quantidade, String preco) {
+        estoqueService.registrar(produtoId, new MovimentacaoRequest(TipoMovimentacao.SAIDA, new BigDecimal(quantidade),
                 preco == null ? null : new BigDecimal(preco), "Venda"));
     }
 
-    protected int saldo(Long produtoId) {
+    protected BigDecimal saldo(Long produtoId) {
         return produtoRepository.findById(produtoId).orElseThrow().getQuantidadeEstoque();
+    }
+
+    /** Compara pelo valor (5 == 5.000). */
+    protected void assertSaldo(Long produtoId, String esperado) {
+        assertThat(saldo(produtoId)).isEqualByComparingTo(esperado);
     }
 }

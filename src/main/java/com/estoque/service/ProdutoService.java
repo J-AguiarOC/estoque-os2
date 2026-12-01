@@ -33,7 +33,7 @@ public class ProdutoService {
             throw new ConflictException("Já existe um produto com o SKU " + sku);
         }
         Produto p = new Produto(sku, req.nome(), req.descricao(), req.precoCusto(),
-                req.precoVenda(), minimo(req));
+                req.precoVenda(), req.estoqueMinimo(), req.unidade());
         return ProdutoResponse.from(produtos.save(p));
     }
 
@@ -46,7 +46,8 @@ public class ProdutoService {
         }
         BigDecimal custoAnterior = p.getPrecoCusto();
         BigDecimal vendaAnterior = p.getPrecoVenda();
-        p.atualizar(sku, req.nome(), req.descricao(), req.precoCusto(), req.precoVenda(), minimo(req));
+        p.atualizar(sku, req.nome(), req.descricao(), req.precoCusto(), req.precoVenda(), req.estoqueMinimo(),
+                req.unidade() != null ? req.unidade() : p.getUnidade()); // omitida = mantém a atual
         auditarPreco(p, "precoCusto", custoAnterior, p.getPrecoCusto());
         auditarPreco(p, "precoVenda", vendaAnterior, p.getPrecoVenda());
         return ProdutoResponse.from(p); // dirty checking grava no commit
@@ -74,9 +75,9 @@ public class ProdutoService {
     public void inativar(Long id) {
         Produto p = produtos.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("Produto %d não encontrado".formatted(id)));
-        if (p.getQuantidadeEstoque() > 0) {
-            throw new BusinessException("Produto %s ainda tem %d unidade(s) em estoque; dê baixa antes de removê-lo"
-                    .formatted(p.getSku(), p.getQuantidadeEstoque()));
+        if (p.getQuantidadeEstoque().signum() > 0) {
+            throw new BusinessException("Produto %s ainda tem %s em estoque; dê baixa antes de removê-lo"
+                    .formatted(p.getSku(), p.formatar(p.getQuantidadeEstoque())));
         }
         p.inativar();
     }
@@ -84,9 +85,5 @@ public class ProdutoService {
     private Produto obter(Long id) {
         return produtos.findById(id)
                 .orElseThrow(() -> new NotFoundException("Produto %d não encontrado".formatted(id)));
-    }
-
-    private static int minimo(ProdutoRequest req) {
-        return req.estoqueMinimo() == null ? 0 : req.estoqueMinimo();
     }
 }

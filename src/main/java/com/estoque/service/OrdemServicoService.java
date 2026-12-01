@@ -120,9 +120,10 @@ public class OrdemServicoService {
         os.finalizar(solucao);
 
         List<String> faltas = os.getItens().stream()
-                .filter(i -> i.getQuantidade() > i.getProduto().getQuantidadeEstoque())
-                .map(i -> "%s - %s (disponível %d, necessário %d)".formatted(i.getProduto().getSku(),
-                        i.getProduto().getNome(), i.getProduto().getQuantidadeEstoque(), i.getQuantidade()))
+                .filter(i -> i.getQuantidade().compareTo(i.getProduto().getQuantidadeEstoque()) > 0)
+                .map(i -> "%s - %s (disponível %s, necessário %s)".formatted(i.getProduto().getSku(),
+                        i.getProduto().getNome(), i.getProduto().formatar(i.getProduto().getQuantidadeEstoque()),
+                        i.getProduto().formatar(i.getQuantidade())))
                 .toList();
         if (!faltas.isEmpty()) {
             throw new BusinessException("Estoque insuficiente para finalizar a OS %d: %s"

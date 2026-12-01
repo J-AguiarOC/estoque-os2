@@ -29,8 +29,8 @@ public class ItemOrdemServico {
     @JoinColumn(name = "produto_id", nullable = false)
     private Produto produto;
 
-    @Column(nullable = false)
-    private int quantidade;
+    @Column(nullable = false, precision = 15, scale = 3)
+    private BigDecimal quantidade;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal precoUnitario;
@@ -41,21 +41,22 @@ public class ItemOrdemServico {
     protected ItemOrdemServico() {
     }
 
-    ItemOrdemServico(OrdemServico ordemServico, Produto produto, int quantidade, BigDecimal precoUnitario) {
+    ItemOrdemServico(OrdemServico ordemServico, Produto produto, BigDecimal quantidade, BigDecimal precoUnitario) {
         this.ordemServico = ordemServico;
         this.produto = produto;
         atualizar(quantidade, precoUnitario);
     }
 
-    void atualizar(int quantidade, BigDecimal precoUnitario) {
-        this.quantidade = quantidade;
+    /** A quantidade é validada contra a unidade do produto (UN não aceita fração). */
+    void atualizar(BigDecimal quantidade, BigDecimal precoUnitario) {
+        this.quantidade = produto.validarQuantidade(quantidade);
         this.precoUnitario = Dinheiro.de(precoUnitario);
-        this.subtotal = this.precoUnitario.multiply(BigDecimal.valueOf(quantidade));
+        this.subtotal = Dinheiro.de(this.precoUnitario.multiply(this.quantidade));
     }
 
     public Long getId() { return id; }
     public Produto getProduto() { return produto; }
-    public int getQuantidade() { return quantidade; }
+    public BigDecimal getQuantidade() { return quantidade; }
     public BigDecimal getPrecoUnitario() { return precoUnitario; }
     public BigDecimal getSubtotal() { return subtotal; }
 }

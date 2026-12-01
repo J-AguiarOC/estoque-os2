@@ -1,6 +1,7 @@
 package com.estoque.dto;
 
 import com.estoque.model.Produto;
+import com.estoque.model.UnidadeMedida;
 
 import java.math.BigDecimal;
 
@@ -11,14 +12,15 @@ public record ProdutoResponse(
         String descricao,
         @Custo BigDecimal precoCusto,
         BigDecimal precoVenda,
-        int quantidadeEstoque,
-        int estoqueMinimo,
+        UnidadeMedida unidade,
+        BigDecimal quantidadeEstoque,
+        BigDecimal estoqueMinimo,
         boolean abaixoDoMinimo,
         boolean ativo) {
 
     public static ProdutoResponse from(Produto p) {
         return new ProdutoResponse(p.getId(), p.getSku(), p.getNome(), p.getDescricao(),
-                p.getPrecoCusto(), p.getPrecoVenda(), p.getQuantidadeEstoque(),
+                p.getPrecoCusto(), p.getPrecoVenda(), p.getUnidade(), p.getQuantidadeEstoque(),
                 p.getEstoqueMinimo(), p.abaixoDoMinimo(), p.isAtivo());
     }
 }

@@ -50,7 +50,7 @@ public class EstoqueService {
      * (MANDATORY impede chamadas sem transação, quando chamado por outro serviço).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public MovimentacaoEstoque aplicar(Produto produto, TipoMovimentacao tipo, int quantidade,
+    public MovimentacaoEstoque aplicar(Produto produto, TipoMovimentacao tipo, BigDecimal quantidade,
                                        BigDecimal precoUnitario, OrigemMovimentacao origem,
                                        Long ordemServicoId, String observacao) {
         if (tipo == TipoMovimentacao.SAIDA) {

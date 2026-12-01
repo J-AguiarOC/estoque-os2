@@ -61,10 +61,11 @@ public class RelatorioService {
 
     public byte[] valorEstoqueCsv() {
         List<List<Object>> linhas = valorEstoque().itens().stream()
-                .map(i -> List.<Object>of(i.sku(), i.nome(), i.quantidade(), i.precoCusto(), i.precoVenda(),
+                .map(i -> List.<Object>of(i.sku(), i.nome(), i.unidade().name(), i.quantidade(),
+                        i.precoCusto(), i.precoVenda(),
                         i.valorCusto(), i.valorVenda()))
                 .toList();
-        return Csv.gerar(List.of("SKU", "Produto", "Quantidade", "Preço custo", "Preço venda",
+        return Csv.gerar(List.of("SKU", "Produto", "Unidade", "Quantidade", "Preço custo", "Preço venda",
                 "Valor custo", "Valor venda"), linhas);
     }
 

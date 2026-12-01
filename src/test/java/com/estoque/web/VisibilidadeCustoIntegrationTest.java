@@ -33,7 +33,7 @@ class VisibilidadeCustoIntegrationTest extends IntegrationTestBase {
     void dados() {
         // mínimo 5 e saldo 3: aparece também no relatório de baixo estoque
         id = produtoService.criar(new ProdutoRequest("CUSTO-1", "Produto CUSTO-1", null,
-                new BigDecimal("10.00"), new BigDecimal("25.00"), 5)).id();
+                new BigDecimal("10.00"), new BigDecimal("25.00"), new BigDecimal("5"), null)).id();
         entrada(id, 3); // ENTRADA a preço de custo
     }
 

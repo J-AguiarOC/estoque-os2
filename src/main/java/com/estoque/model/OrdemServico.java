@@ -34,7 +34,7 @@ import java.util.stream.Collectors;
 public class OrdemServico {
 
     /** Item pedido para a OS, já com o produto resolvido e o preço definido. */
-    public record NovoItem(Produto produto, int quantidade, BigDecimal precoUnitario) {
+    public record NovoItem(Produto produto, BigDecimal quantidade, BigDecimal precoUnitario) {
     }
 
     @Id

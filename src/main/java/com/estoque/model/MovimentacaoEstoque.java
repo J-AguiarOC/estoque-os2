@@ -1,6 +1,7 @@
 package com.estoque.model;
 
 import com.estoque.util.Dinheiro;
+import com.estoque.util.Quantidade;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -37,18 +38,18 @@ public class MovimentacaoEstoque {
     @Column(nullable = false, length = 20, updatable = false)
     private OrigemMovimentacao origem;
 
-    @Column(nullable = false, updatable = false)
-    private int quantidade;
+    @Column(nullable = false, precision = 15, scale = 3, updatable = false)
+    private BigDecimal quantidade;
 
     @Column(nullable = false, precision = 12, scale = 2, updatable = false)
     private BigDecimal precoUnitario;
 
-    /** quantidade x precoUnitario, gravado para o relatório somar direto no banco. */
+    /** quantidade x precoUnitario (arredondado a 2 casas), gravado para o relatório somar direto no banco. */
     @Column(nullable = false, precision = 14, scale = 2, updatable = false)
     private BigDecimal valorTotal;
 
-    @Column(nullable = false, updatable = false)
-    private int saldoApos;
+    @Column(nullable = false, precision = 15, scale = 3, updatable = false)
+    private BigDecimal saldoApos;
 
     @Column(updatable = false)
     private Long ordemServicoId;
@@ -63,15 +64,15 @@ public class MovimentacaoEstoque {
     }
 
     public MovimentacaoEstoque(Produto produto, TipoMovimentacao tipo, OrigemMovimentacao origem,
-                               int quantidade, BigDecimal precoUnitario, int saldoApos,
+                               BigDecimal quantidade, BigDecimal precoUnitario, BigDecimal saldoApos,
                                Long ordemServicoId, String observacao) {
         this.produto = produto;
         this.tipo = tipo;
         this.origem = origem;
-        this.quantidade = quantidade;
+        this.quantidade = Quantidade.de(quantidade);
         this.precoUnitario = Dinheiro.de(precoUnitario);
-        this.valorTotal = this.precoUnitario.multiply(BigDecimal.valueOf(quantidade));
-        this.saldoApos = saldoApos;
+        this.valorTotal = Dinheiro.de(this.precoUnitario.multiply(this.quantidade));
+        this.saldoApos = Quantidade.de(saldoApos);
         this.ordemServicoId = ordemServicoId;
         this.observacao = observacao;
         this.dataMovimentacao = LocalDateTime.now();
@@ -81,10 +82,10 @@ public class MovimentacaoEstoque {
     public Produto getProduto() { return produto; }
     public TipoMovimentacao getTipo() { return tipo; }
     public OrigemMovimentacao getOrigem() { return origem; }
-    public int getQuantidade() { return quantidade; }
+    public BigDecimal getQuantidade() { return quantidade; }
     public BigDecimal getPrecoUnitario() { return precoUnitario; }
     public BigDecimal getValorTotal() { return valorTotal; }
-    public int getSaldoApos() { return saldoApos; }
+    public BigDecimal getSaldoApos() { return saldoApos; }
     public Long getOrdemServicoId() { return ordemServicoId; }
     public String getObservacao() { return observacao; }
     public LocalDateTime getDataMovimentacao() { return dataMovimentacao; }
