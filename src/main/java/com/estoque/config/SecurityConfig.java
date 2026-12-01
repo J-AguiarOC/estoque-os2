@@ -21,7 +21,14 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
  *
  * ADMIN   -> tudo
  * ESTOQUE -> produtos, movimentações, finalização de OS, relatórios de valor e Curva ABC
- * VENDAS  -> consulta de produtos, ciclo das OS (inclusive finalização), relatório de baixo estoque
+ * VENDAS  -> consulta de produtos, ciclo das OS (inclusive finalização), relatório de baixo estoque,
+ *            PDV (vender, o próprio caixa, consultar todos os caixas)
+ * CAIXA   -> consulta de produtos e PDV (vender e o próprio caixa); nada de OS, cadastro ou relatórios
+ *
+ * PDV, conforme a tabela da seção 5 do escopo:
+ * - cancelar venda e devolução: só ADMIN;
+ * - de quem é cada caixa (o próprio, ou qualquer um para o ADMIN) é conferido no CaixaService;
+ * - desconto acima do limite e alteração de preço (só ADMIN) são regras da venda, não da rota.
  *
  * Preço de custo: só ADMIN e ESTOQUE o recebem nas respostas (lista branca em
  * {@link com.estoque.security.VisibilidadeCusto}; campos marcados com {@link com.estoque.dto.Custo}).
@@ -49,12 +56,18 @@ public class SecurityConfig {
                 // usuários
                 .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
                 .requestMatchers("/api/auditoria/**").hasRole("ADMIN")
-                // relatórios
+                // PDV: caixa e vendas (ESTOQUE fica de fora)
+                .requestMatchers("/api/caixas/**").hasAnyRole("ADMIN", "VENDAS", "CAIXA")
+                .requestMatchers(HttpMethod.POST, "/api/vendas/*/cancelar", "/api/vendas/*/devolucoes")
+                    .hasRole("ADMIN")
+                .requestMatchers("/api/vendas/**").hasAnyRole("ADMIN", "VENDAS", "CAIXA")
+                // relatórios (os de vendas chegam na etapa 6; o CAIXA vê o próprio fechamento em /api/caixas)
+                .requestMatchers("/api/relatorios/vendas/**").hasAnyRole("ADMIN", "VENDAS")
                 .requestMatchers(HttpMethod.GET, "/api/relatorios/baixo-estoque")
                     .hasAnyRole("ADMIN", "ESTOQUE", "VENDAS")
                 .requestMatchers("/api/relatorios/**").hasAnyRole("ADMIN", "ESTOQUE")
                 // produtos e movimentações
-                .requestMatchers(HttpMethod.GET, "/api/produtos/**").hasAnyRole("ADMIN", "ESTOQUE", "VENDAS")
+                .requestMatchers(HttpMethod.GET, "/api/produtos/**").hasAnyRole("ADMIN", "ESTOQUE", "VENDAS", "CAIXA")
                 .requestMatchers("/api/produtos/**").hasAnyRole("ADMIN", "ESTOQUE")
                 // ordens de serviço
                 .requestMatchers(HttpMethod.GET, "/api/ordens-servico/**").hasAnyRole("ADMIN", "ESTOQUE", "VENDAS")

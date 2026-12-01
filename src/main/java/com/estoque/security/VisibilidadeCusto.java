@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Quem pode ver preço de custo. Lista BRANCA: qualquer perfil fora dela (VENDAS, e o futuro CAIXA)
+ * Quem pode ver preço de custo. Lista BRANCA: qualquer perfil fora dela (VENDAS, CAIXA e qualquer outro novo)
  * não recebe os campos marcados com {@link com.estoque.dto.Custo} — falha fechada.
  */
 public final class VisibilidadeCusto {
