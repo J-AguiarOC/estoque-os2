@@ -13,6 +13,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+
 /**
  * Cria o administrador inicial quando não existe nenhum usuário.
  * Se não houver senha configurada (ADMIN_PASSWORD), o sistema NÃO sobe: falha fechada.
@@ -45,6 +47,11 @@ public class AdminBootstrap implements ApplicationRunner {
         if (senha == null || senha.length() < 8) {
             throw new IllegalStateException("Nenhum usuário cadastrado. Defina ADMIN_PASSWORD "
                     + "(mínimo 8 caracteres) no arquivo .env para criar o administrador inicial.");
+        }
+        // limite do BCrypt; a política completa (PoliticaSenha) vale para os usuários criados pela API
+        if (senha.getBytes(StandardCharsets.UTF_8).length > PoliticaSenha.MAX_BYTES) {
+            throw new IllegalStateException("ADMIN_PASSWORD passa de %d bytes (acentos contam 2); use uma senha menor."
+                    .formatted(PoliticaSenha.MAX_BYTES));
         }
         usuarios.save(new Usuario(UsuarioService.normalizarLogin(login), "Administrador",
                 encoder.encode(senha), Perfil.ADMIN));

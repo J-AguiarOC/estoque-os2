@@ -3,11 +3,13 @@ package com.estoque.service;
 import com.estoque.dto.UsuarioRequest;
 import com.estoque.dto.UsuarioResponse;
 import com.estoque.exception.BusinessException;
+import com.estoque.exception.CampoInvalidoException;
 import com.estoque.exception.ConflictException;
 import com.estoque.exception.NotFoundException;
 import com.estoque.model.Perfil;
 import com.estoque.model.Usuario;
 import com.estoque.repository.UsuarioRepository;
+import com.estoque.security.PoliticaSenha;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,7 @@ public class UsuarioService {
         if (usuarios.existsByLogin(login)) {
             throw new ConflictException("Já existe um usuário com o login " + login);
         }
+        exigirSenhaForte(req.senha(), login);
         Usuario u = new Usuario(login, req.nome().trim(), encoder.encode(req.senha()), req.perfil());
         return UsuarioResponse.from(usuarios.save(u));
     }
@@ -56,7 +59,17 @@ public class UsuarioService {
 
     @Transactional
     public void redefinirSenha(Long id, String senha) {
-        obter(id).definirSenhaHash(encoder.encode(senha));
+        Usuario u = obter(id);
+        exigirSenhaForte(senha, u.getLogin());
+        u.definirSenhaHash(encoder.encode(senha));
+    }
+
+    /** O formato já foi validado no DTO (@SenhaForte); aqui entra a regra que depende do login. */
+    private static void exigirSenhaForte(String senha, String login) {
+        List<String> erros = PoliticaSenha.violacoes(senha, login);
+        if (!erros.isEmpty()) {
+            throw new CampoInvalidoException("senha", PoliticaSenha.mensagem(erros));
+        }
     }
 
     public static String normalizarLogin(String login) {

@@ -1,6 +1,7 @@
 package com.estoque.web;
 
 import com.estoque.exception.BusinessException;
+import com.estoque.exception.CampoInvalidoException;
 import com.estoque.exception.ConflictException;
 import com.estoque.exception.NotFoundException;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -49,6 +50,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail integridade(DataIntegrityViolationException ex) {
         return problema(HttpStatus.CONFLICT, "Violação de integridade",
                 "A operação viola uma restrição de dados (registro duplicado ou em uso).");
+    }
+
+    @ExceptionHandler(CampoInvalidoException.class)
+    ProblemDetail campoInvalido(CampoInvalidoException ex) {
+        ProblemDetail pd = problema(HttpStatus.BAD_REQUEST, "Dados inválidos", "Corrija os campos informados");
+        pd.setProperty("erros", Map.of(ex.getCampo(), ex.getMessage()));
+        return pd;
     }
 
     @Override
