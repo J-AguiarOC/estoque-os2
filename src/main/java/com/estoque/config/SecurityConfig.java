@@ -1,5 +1,8 @@
 package com.estoque.config;
 
+import com.estoque.security.BloqueioLoginFilter;
+import com.estoque.security.TentativasLogin;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,6 +13,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
 /**
  * Regras de acesso por perfil. As regras são avaliadas na ordem:
@@ -24,10 +28,13 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, TentativasLogin tentativas,
+                                           ObjectMapper json) throws Exception {
         http
             // API stateless autenticada por HTTP Basic sobre HTTPS (ver guia, seção de segurança)
             .csrf(csrf -> csrf.disable())
+            // força bruta: login+IP ou IP bloqueado recebe 429 antes de a senha ser verificada
+            .addFilterBefore(new BloqueioLoginFilter(tentativas, json), BasicAuthenticationFilter.class)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h.frameOptions(f -> f.sameOrigin()))
             .httpBasic(Customizer.withDefaults())

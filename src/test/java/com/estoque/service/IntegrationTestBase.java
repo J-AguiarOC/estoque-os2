@@ -5,6 +5,7 @@ import com.estoque.dto.ProdutoRequest;
 import com.estoque.model.TipoMovimentacao;
 import com.estoque.repository.MovimentacaoRepository;
 import com.estoque.repository.ProdutoRepository;
+import com.estoque.security.TentativasLogin;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -29,6 +30,7 @@ public abstract class IntegrationTestBase {
     @Autowired protected OrdemServicoService ordemServicoService;
     @Autowired protected ProdutoRepository produtoRepository;
     @Autowired protected MovimentacaoRepository movimentacaoRepository;
+    @Autowired protected TentativasLogin tentativasLogin;
 
     @BeforeEach
     protected void limparBanco() {
@@ -36,6 +38,7 @@ public abstract class IntegrationTestBase {
         jdbc.execute("DELETE FROM itens_ordem_servico");
         jdbc.execute("DELETE FROM ordens_servico");
         jdbc.execute("DELETE FROM produtos");
+        tentativasLogin.limpar(); // contador de força bruta é estado em memória do contexto compartilhado
     }
 
     /** Cria um produto e, se pedido, dá entrada no estoque. Retorna o id. */

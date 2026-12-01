@@ -23,6 +23,11 @@ app:
     admin:
       login: admin
       password: ${ADMIN_PASSWORD:}
+  seguranca:
+    login:                    # proteção contra força bruta (contador em memória)
+      max-falhas-por-login: 5 # mesmo login vindo do mesmo IP
+      max-falhas-por-ip: 20   # qualquer login vindo do mesmo IP
+      bloqueio: 15m           # janela de contagem e duração do bloqueio (resposta 429 + Retry-After)
 
 ---
 # ===== DEV: H2 em memória (dados somem ao reiniciar) =====
