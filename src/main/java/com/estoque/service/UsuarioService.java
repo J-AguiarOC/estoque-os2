@@ -1,5 +1,6 @@
 package com.estoque.service;
 
+import com.estoque.dto.MeResponse;
 import com.estoque.dto.UsuarioRequest;
 import com.estoque.dto.UsuarioResponse;
 import com.estoque.exception.BusinessException;
@@ -10,6 +11,7 @@ import com.estoque.model.Perfil;
 import com.estoque.model.Usuario;
 import com.estoque.repository.UsuarioRepository;
 import com.estoque.security.PoliticaSenha;
+import com.estoque.security.UsuarioLogado;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -43,6 +45,14 @@ public class UsuarioService {
     @Transactional(readOnly = true)
     public List<UsuarioResponse> listar() {
         return usuarios.findAll(Sort.by("login")).stream().map(UsuarioResponse::from).toList();
+    }
+
+    /** O usuário da requisição; já autenticado, então existe e está ativo. */
+    @Transactional(readOnly = true)
+    public MeResponse logado() {
+        String login = UsuarioLogado.login();
+        return usuarios.findByLogin(login).map(MeResponse::from)
+                .orElseThrow(() -> new NotFoundException("Usuário não encontrado: " + login));
     }
 
     @Transactional
