@@ -80,6 +80,12 @@ export function TelaVenda() {
     salvarRascunho(usuario.login, carrinho);
   }, [usuario.login, carrinho]);
 
+  // Mudou a venda (itens, quantidades, preços, descontos), o pagamento recomeça: um PIX lançado
+  // para o total antigo passaria do novo. Seleção e chave não mudam a lista de itens.
+  useEffect(() => {
+    setPagamentos([]);
+  }, [carrinho.itens, carrinho.descontoVenda]);
+
   useEffect(() => {
     if (caixa && !pagando) focarCodigo();
   }, [caixa, pagando, focarCodigo]);
