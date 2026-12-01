@@ -38,6 +38,9 @@ public abstract class IntegrationTestBase {
     protected void limparBanco() {
         jdbc.execute("DELETE FROM auditoria");
         jdbc.execute("DELETE FROM movimentacoes_estoque"); // referencia vendas
+        jdbc.execute("DELETE FROM reembolsos");
+        jdbc.execute("DELETE FROM itens_devolucao");
+        jdbc.execute("DELETE FROM devolucoes");
         jdbc.execute("DELETE FROM pagamentos");
         jdbc.execute("DELETE FROM itens_venda");
         jdbc.execute("DELETE FROM vendas");

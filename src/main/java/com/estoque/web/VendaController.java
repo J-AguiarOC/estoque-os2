@@ -1,10 +1,16 @@
 package com.estoque.web;
 
+import com.estoque.dto.CancelamentoVendaRequest;
+import com.estoque.dto.DevolucaoVendaRequest;
 import com.estoque.dto.VendaRequest;
 import com.estoque.dto.VendaResponse;
+import com.estoque.service.Comprovante;
+import com.estoque.service.DevolucaoService;
 import com.estoque.service.VendaService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/vendas")
@@ -25,10 +32,15 @@ public class VendaController {
     /** Cabeçalho de quem reenvia: indica que a resposta é de uma venda já gravada. */
     public static final String REENVIO = "Idempotent-Replayed";
 
-    private final VendaService service;
+    /** O comprovante só tem estilo embutido: nada de script, nada externo. */
+    private static final String CSP_COMPROVANTE = "default-src 'none'; style-src 'unsafe-inline'";
 
-    public VendaController(VendaService service) {
+    private final VendaService service;
+    private final DevolucaoService devolucoes;
+
+    public VendaController(VendaService service, DevolucaoService devolucoes) {
         this.service = service;
+        this.devolucoes = devolucoes;
     }
 
     /**
@@ -51,5 +63,30 @@ public class VendaController {
     @GetMapping("/{id}")
     public VendaResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
+    }
+
+    /** Cupom não fiscal de 80 mm em HTML, para o navegador imprimir. Mesma regra de acesso da consulta. */
+    @GetMapping(value = "/{id}/comprovante", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> comprovante(@PathVariable Long id) {
+        return ResponseEntity.ok()
+                .contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
+                .header("Content-Security-Policy", CSP_COMPROVANTE)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(Comprovante.html(service.buscar(id)));
+    }
+
+    /**
+     * Cancelamento total (só ADMIN, motivo obrigatório): todos os itens ainda não devolvidos voltam ao
+     * estoque e a venda passa a CANCELADA, sem ser apagada.
+     */
+    @PostMapping("/{id}/cancelar")
+    public VendaResponse cancelar(@PathVariable Long id, @Valid @RequestBody CancelamentoVendaRequest req) {
+        return devolucoes.cancelar(id, req);
+    }
+
+    /** Devolução parcial (só ADMIN, motivo obrigatório): os itens informados voltam ao estoque. */
+    @PostMapping("/{id}/devolucoes")
+    public VendaResponse devolver(@PathVariable Long id, @Valid @RequestBody DevolucaoVendaRequest req) {
+        return devolucoes.devolver(id, req);
     }
 }

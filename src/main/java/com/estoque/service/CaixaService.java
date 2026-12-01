@@ -12,7 +12,6 @@ import com.estoque.model.Caixa;
 import com.estoque.model.FormaPagamento;
 import com.estoque.model.Perfil;
 import com.estoque.model.StatusCaixa;
-import com.estoque.model.StatusVenda;
 import com.estoque.model.Usuario;
 import com.estoque.repository.CaixaRepository;
 import com.estoque.repository.TotalPorForma;
@@ -80,7 +79,7 @@ public class CaixaService {
     public CaixaResponse sangria(Long id, MovimentoCaixaRequest req) {
         Caixa caixa = travarParaOperar(id);
         caixa.sangria(req.valor(), req.motivo(), UsuarioLogado.login(),
-                vendasPorForma(caixa).getOrDefault(FormaPagamento.DINHEIRO, Dinheiro.ZERO));
+                recebidoPorForma(caixa.getId()).getOrDefault(FormaPagamento.DINHEIRO, Dinheiro.ZERO));
         return responder(caixa);
     }
 
@@ -93,7 +92,7 @@ public class CaixaService {
             }
         }
         Caixa caixa = travarParaOperar(id);
-        caixa.fechar(contado, vendasPorForma(caixa), UsuarioLogado.login(), req.observacao());
+        caixa.fechar(contado, recebidoPorForma(caixa.getId()), UsuarioLogado.login(), req.observacao());
         return responder(caixa);
     }
 
@@ -119,13 +118,17 @@ public class CaixaService {
     }
 
     /**
-     * Total recebido em vendas concluídas deste caixa, por forma de pagamento (dinheiro já líquido de troco).
-     * Chamado com o caixa travado: nenhuma venda nova entra neste caixa até a transação terminar.
+     * Recebido neste caixa por forma de pagamento: vendas (dinheiro já líquido de troco) menos os
+     * reembolsos de cancelamentos e devoluções que saíram dele. É o que o fechamento compara com o contado.
+     * Chame com o caixa travado: assim nenhuma venda ou devolução entra no meio da conta.
      */
-    private Map<FormaPagamento, BigDecimal> vendasPorForma(Caixa caixa) {
+    public Map<FormaPagamento, BigDecimal> recebidoPorForma(Long caixaId) {
         Map<FormaPagamento, BigDecimal> totais = new EnumMap<>(FormaPagamento.class);
-        for (TotalPorForma t : vendas.totaisPorForma(caixa.getId(), StatusVenda.CONCLUIDA)) {
-            totais.put(t.forma(), t.total());
+        for (TotalPorForma t : vendas.totaisPorForma(caixaId)) {
+            totais.merge(t.forma(), t.total(), BigDecimal::add);
+        }
+        for (TotalPorForma t : vendas.reembolsosPorForma(caixaId)) {
+            totais.merge(t.forma(), t.total().negate(), BigDecimal::add);
         }
         return totais;
     }
