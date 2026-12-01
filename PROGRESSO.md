@@ -45,7 +45,7 @@ Testes: 79, sem falhas (eram 42 no início da etapa 1). Também conferido com `c
 - Rodar `scripts/backup.sh`. No PostgreSQL o `ALTER ... TYPE` reescreve as tabelas com lock exclusivo (segundos no volume atual): aplicar fora do horário de uso.
 - A V4 foi testada no H2 e num PostgreSQL 16 descartável (`MigracaoV4Test` com `-Dmigracao.url=jdbc:postgresql://...`): dados preservados e CHECK mantidos. Ainda vale testar sobre uma cópia do banco de produção antes do deploy.
 
-## Etapa 4: Vendas e caixa (em andamento, branch `etapa4/caixa`, criada a partir de `etapa3/quantidades-decimais`)
+## Etapa 4: Vendas e caixa (API concluída em 2026-12-01, branch `etapa4/caixa`, criada a partir de `etapa3/quantidades-decimais`)
 
 ### 4B. Caixa e perfil CAIXA (concluído em 2026-12-01)
 
@@ -103,12 +103,55 @@ Testes: 168, sem falhas (eram 139). Os cenários de aceite 2, 3 e 7 do escopo es
 - **Movimentação de estoque da venda:** grava o preço praticado do item (bruto, antes dos descontos). Os relatórios de vendas da etapa 6 devem ler das tabelas de venda o valor líquido.
 - **Snapshot:** a venda guarda SKU, nome, unidade, preço de tabela e preço praticado.
 
+### Pendências da venda
+- ~~4D: cancelamento e devolução~~ (feito na 4D, abaixo).
+
+### 4D. Cancelamento e devolução (concluído em 2026-12-01)
+
+| Commit | O que mudou |
+|--------|-------------|
+| `06a1411` | Migração `V7__devolucoes.sql`: `devolucoes`, `itens_devolucao`, `reembolsos`; quantidade e valor devolvidos em `itens_venda` e `vendas` (CHECK: nunca mais que o vendido). Domínio em `Venda.cancelar/devolver`. |
+| `15ccd08` | `DevolucaoService`, `POST /api/vendas/{id}/cancelar` e `/devolucoes`. Reembolso no caixa, com o fechamento descontando por forma. Comprovante não fiscal em `GET /api/vendas/{id}/comprovante`. |
+| `299da73` | `CenariosAceiteIntegrationTest`: um teste por cenário de aceite (1 a 7). |
+
+Regras e testes (`DevolucaoVendaTest`, `DevolucaoIntegrationTest`):
+- **Só o ADMIN**, com motivo obrigatório (400 sem ele). CAIXA, VENDAS e ESTOQUE recebem 403, inclusive o operador que fez a venda.
+- **A venda nunca é apagada.**
+  - O cancelamento devolve tudo o que restava e passa a venda a `CANCELADA`.
+  - A devolução parcial não passa do que resta de cada item (422) e respeita a unidade do produto.
+  - Venda cancelada não aceita nada.
+  - Produto fora da venda dá 422; produto repetido dá 400.
+- **Estoque**: cada item volta por `EstoqueService.aplicar` (ENTRADA, origem `VENDA`, `venda_id`), com os produtos travados.
+- **Auditoria**: `CANCELAMENTO_VENDA` (status CONCLUIDA → CANCELADA) e `DEVOLUCAO_VENDA` (valor devolvido antes → depois), com o login, o motivo, os itens e o valor.
+- **Valor devolvido** = líquido do item:
+  - O desconto da venda é rateado em centavos pelo maior resto, e assim nenhum item recebe mais desconto do que vale. Testado com 3 centavos em 6 itens, caso em que arredondar cada parte furaria o total.
+  - A última unidade de um item leva o que falta: 29,00 em 3 devoluções dá 9,67 + 9,67 + 9,66.
+- **Reembolso**:
+  - A soma dos reembolsos é exatamente o valor devolvido, e nenhuma forma devolve mais do que foi paga nela.
+  - Sem reembolso informado, o cancelamento espelha as formas da venda e a devolução usa a forma única; com pagamento misto, é obrigatório informar.
+  - O dinheiro sai do caixa da venda, se aberto; senão, do caixa aberto do ADMIN; sem caixa aberto, 422.
+  - Reembolso em dinheiro não passa do que há na gaveta.
+- **Fechamento do caixa**: esperado = vendas − reembolsos, por forma (`CaixaService.recebidoPorForma`). A venda cancelada continua somando, porque o dinheiro entrou, e o reembolso desconta. Estorno de PIX num caixa sem vendas de PIX deixa o esperado negativo, como no extrato da maquininha.
+- **Comprovante**: HTML de 80 mm com itens, descontos, formas de pagamento, troco, total, "VENDA CANCELADA" quando for o caso e a frase "Este comprovante não possui valor fiscal". Tem escape de HTML (testado com `<b>` no nome do produto), CSP `default-src 'none'` e a mesma regra de acesso da consulta da venda.
+
+**Cenários de aceite 1 a 7: todos passando** (`CenariosAceiteIntegrationTest`, pela API e com usuários reais). É o critério de pronto da etapa 4.
+
+Testes: 202, sem falhas (eram 168).
+
+### Decisões (aprovadas em 2026-12-01)
+- **Reembolso registrado no caixa**, por forma de pagamento. A outra opção, só estoque, deixaria o fechamento com diferença a cada devolução em dinheiro.
+- **Comprovante feito agora** (o roteiro o previa na etapa 6), porque o cenário 1 pede a impressão. A interface da etapa 5 só abre o HTML e chama `window.print()`.
+- **Ordem das travas** na devolução: caixa do reembolso → venda → produtos (id). Nenhum outro fluxo trava uma venda existente, então não há ciclo.
+- **Devolução que zera todos os itens** mantém a venda `CONCLUIDA` (com tudo devolvido); só o cancelamento muda o status.
+- **Movimentação de entrada** grava o preço praticado do item (bruto), como na saída. O valor líquido devolvido fica nas tabelas de devolução.
+
 ### Pendências
-- 4D: cancelamento e devolução (só ADMIN, motivo obrigatório, ENTRADA ligada à venda, auditoria). O status `CANCELADA` já está no CHECK. Decidir se a venda cancelada sai do esperado do caixa (hoje o `vendasPorForma` soma só as `CONCLUIDA`) e como fica o dinheiro devolvido ao cliente.
+- **Curva ABC**: soma as SAÍDAS brutas, então um item vendido e depois devolvido continua contando como consumo. Tratar na etapa 6 (abater as ENTRADAs de origem VENDA ou usar as tabelas de venda).
 - Cliente na venda (opcional, escopo 4.2): a tabela `clientes` ainda não existe.
-- `GET /api/vendas` com filtros: etapa 6 (relatórios).
-- A V5 e a V6 foram testadas só no H2. Antes do deploy, rodar contra um PostgreSQL descartável.
-- Etapa 3: o código de barras ainda falta e entra como **V7**, a partir desta branch.
+- `GET /api/vendas` com filtros e os relatórios de vendas, cancelamentos e devoluções: etapa 6.
+- Nome da loja no comprovante: ainda não existe configuração; o cabeçalho é "COMPROVANTE DE VENDA".
+- As migrações V5, V6 e V7 foram testadas só no H2. Antes do deploy, rodar contra um PostgreSQL descartável.
+- Etapa 3: o código de barras ainda falta e entra como **V8**, a partir desta branch.
 
 ## Próximo passo
-Etapa 4D (cancelamento e devolução) ou o código de barras (etapa 3, migração V7), a partir de `etapa4/caixa`.
+Código de barras no produto (etapa 3, migração V8), que fecha o critério da fase 1 do escopo ("produto localizado pelo leitor"). Depois, a etapa 5 (interface), a partir de `etapa4/caixa`.
