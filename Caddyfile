@@ -1,0 +1,6 @@
+# Com um domínio real, o Caddy obtém o certificado HTTPS automaticamente (portas 80 e 443 liberadas).
+# Com "localhost" (testes), usa certificado interno: o navegador mostrará aviso até a CA ser confiada.
+{$DOMAIN:localhost} {
+    encode gzip
+    reverse_proxy app:8080
+}

@@ -1,0 +1,28 @@
+package com.estoque.dto;
+
+import com.estoque.model.MovimentacaoEstoque;
+import com.estoque.model.OrigemMovimentacao;
+import com.estoque.model.TipoMovimentacao;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record MovimentacaoResponse(
+        Long id,
+        Long produtoId,
+        TipoMovimentacao tipo,
+        OrigemMovimentacao origem,
+        int quantidade,
+        BigDecimal precoUnitario,
+        BigDecimal valorTotal,
+        int saldoApos,
+        Long ordemServicoId,
+        String observacao,
+        LocalDateTime dataMovimentacao) {
+
+    public static MovimentacaoResponse from(MovimentacaoEstoque m) {
+        return new MovimentacaoResponse(m.getId(), m.getProduto().getId(), m.getTipo(), m.getOrigem(),
+                m.getQuantidade(), m.getPrecoUnitario(), m.getValorTotal(), m.getSaldoApos(),
+                m.getOrdemServicoId(), m.getObservacao(), m.getDataMovimentacao());
+    }
+}

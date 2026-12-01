@@ -1,0 +1,61 @@
+package com.estoque.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * Regras de acesso por perfil. As regras são avaliadas na ordem:
+ * a primeira que casar com a requisição vence, por isso as mais específicas vêm antes.
+ *
+ * ADMIN   -> tudo
+ * ESTOQUE -> produtos, movimentações, finalização de OS, relatórios de valor e Curva ABC
+ * VENDAS  -> consulta de produtos, ciclo das OS (inclusive finalização), relatório de baixo estoque
+ */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http
+            // API stateless autenticada por HTTP Basic sobre HTTPS (ver guia, seção de segurança)
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .headers(h -> h.frameOptions(f -> f.sameOrigin()))
+            .httpBasic(Customizer.withDefaults())
+            .authorizeHttpRequests(auth -> auth
+                // públicos: health check do Docker/monitoramento e documentação
+                .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                .requestMatchers("/h2-console/**").hasRole("ADMIN")
+                // usuários
+                .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
+                // relatórios
+                .requestMatchers(HttpMethod.GET, "/api/relatorios/baixo-estoque")
+                    .hasAnyRole("ADMIN", "ESTOQUE", "VENDAS")
+                .requestMatchers("/api/relatorios/**").hasAnyRole("ADMIN", "ESTOQUE")
+                // produtos e movimentações
+                .requestMatchers(HttpMethod.GET, "/api/produtos/**").hasAnyRole("ADMIN", "ESTOQUE", "VENDAS")
+                .requestMatchers("/api/produtos/**").hasAnyRole("ADMIN", "ESTOQUE")
+                // ordens de serviço
+                .requestMatchers(HttpMethod.GET, "/api/ordens-servico/**").hasAnyRole("ADMIN", "ESTOQUE", "VENDAS")
+                .requestMatchers(HttpMethod.PATCH, "/api/ordens-servico/*/finalizar")
+                    .hasAnyRole("ADMIN", "ESTOQUE", "VENDAS")
+                .requestMatchers("/api/ordens-servico/**").hasAnyRole("ADMIN", "VENDAS")
+                .anyRequest().authenticated());
+        return http.build();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+}

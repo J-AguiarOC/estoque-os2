@@ -1,0 +1,47 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+# Projeto: Estoque, Ordens de Serviço e PDV
+
+API REST em Spring Boot 3.5 · **Java 25** · Spring Data JPA · Flyway · Spring Security (HTTP Basic) · PostgreSQL (prod) / H2 (dev e testes). Código, nomes e mensagens em português.
+
+## Comandos
+
+- Testes (H2, sem Docker): `mvn test`
+- Um teste: `mvn test -Dtest=OrdemServicoIntegrationTest` ou `-Dtest=ProdutoTest#nomeDoMetodo`
+- Rodar em dev (perfil `dev`, H2 em memória): `mvn spring-boot:run` — login `admin` / `admin123`
+- Docker (perfil `prod`, PostgreSQL + Caddy HTTPS): `docker compose up -d --build` — exige `.env` (ver `.env.example`: `DB_USER`, `DB_PASSWORD`, `ADMIN_PASSWORD`, `DOMAIN`). O app não publica porta; acesso só pelo Caddy.
+- Swagger: `/swagger-ui.html` · Health: `/actuator/health` · Console H2 (dev, ADMIN): `/h2-console`
+- Backup do banco: `scripts/backup.sh`
+
+## Arquitetura
+
+Camadas em `com.estoque`: `web` (controllers + `ApiExceptionHandler`) → `service` → `repository` → `model`; `dto` são records de entrada/saída.
+
+- **Estoque**: o saldo (`Produto.quantidadeEstoque`) só muda por movimentação, via `EstoqueService.aplicar`, que grava `MovimentacaoEstoque` com preço, valor total e saldo após. A validação de saldo está no domínio (`Produto.baixar`). Defesas contra saldo negativo: `SELECT ... FOR UPDATE` (`ProdutoRepository`, `@Lock(PESSIMISTIC_WRITE)`), `@Version` e `CHECK (quantidade_estoque >= 0)` no banco.
+- **Ordens de serviço** (`OrdemServicoService`): estoque baixado só em `finalizar`, tudo ou nada numa transação; se faltar peça, 422 listando o que falta (por isso cancelar não estorna). Os produtos da OS são travados **em ordem de id, antes de ler a OS** (evita deadlock e garante saldo definitivo). Status: `ABERTA → EM_ANDAMENTO ⇄ AGUARDANDO_PECAS → FINALIZADA`; qualquer não encerrado → `CANCELADA`; OS encerrada é imutável.
+- **Segurança**: permissões por perfil (ADMIN, ESTOQUE, VENDAS) ficam todas em `config/SecurityConfig.java`, por rota/método — a primeira regra que casa vence, então as específicas vêm antes. `AdminBootstrap` cria o `admin` na primeira execução (senha ≥ 8 caracteres de `ADMIN_PASSWORD`).
+- **Relatórios**: Curva ABC soma no banco e classifica em Java puro (`service/CurvaAbc`, testável sem banco). CSV via `util/Csv` (formato Excel pt-BR: `;`, vírgula decimal, UTF-8 com BOM, proteção contra injeção de fórmulas).
+- **Testes**: unitários de domínio em `src/test/.../model` e `CurvaAbcTest`; integração herda `IntegrationTestBase` (`@SpringBootTest` + MockMvc, contexto único compartilhado, limpa as tabelas via JDBC em cada teste e tem helpers `produto/entrada/saida/saldo`). Novas tabelas precisam entrar na limpeza de `limparBanco()`.
+
+## Regras do projeto
+
+- Estoque só muda pelo `EstoqueService`, travando a linha do produto (vários produtos: travar em ordem de id).
+- Schema só por Flyway (`ddl-auto: none`): nunca editar migração já aplicada; criar `src/main/resources/db/migration/V[n]__nome.sql`. SQL deve rodar em PostgreSQL e em H2 (`MODE=PostgreSQL`).
+- A API devolve DTOs (records), nunca entidades. `open-in-view` desligado: carregar associações no serviço (ex.: `@EntityGraph`).
+- Erros passam pelo `ApiExceptionHandler` em RFC 7807: 400 validação, 404 `NotFoundException`, 409 `ConflictException`, 422 `BusinessException`.
+- Dinheiro é `BigDecimal` com 2 casas (`Dinheiro.de`).
+- Toda regra nova tem teste; `mvn test` deve passar antes de dar a tarefa como concluída.
+
+## Fluxo
+
+- Em mudanças grandes, mostre o plano e espere aprovação.
+- Commits pequenos, com mensagem descritiva.
+- Não adicionar dependências sem perguntar.
+
+## Documentos
+
+- Escopo do módulo PDV: `Escopo do Módulo PDV (Ponto de Venda).docx` (ler antes de mexer no PDV: vendas, caixa, perfil CAIXA, código de barras).
+- Roteiro de etapas: `Roteiro de Desenvolvimento no Claude Code.docx`.
+- Progresso entre sessões: `PROGRESSO.md` (criar/atualizar ao fim de cada etapa).

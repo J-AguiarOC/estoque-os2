@@ -1,0 +1,86 @@
+# Estoque & Ordens de Serviço
+
+API REST de gestão de estoque e ordens de serviço. Spring Boot 3.5 · Java 25 · Spring Data JPA · Flyway · PostgreSQL (H2 em dev) · JUnit 5 · Docker.
+
+## Como rodar
+
+**Antes de tudo (Docker):** copie `.env.example` para `.env` e preencha `DB_USER`, `DB_PASSWORD`, `ADMIN_PASSWORD` e `DOMAIN`.
+
+
+**Docker (PostgreSQL, sem precisar de Java/Maven na máquina)**
+```bash
+docker compose up --build
+```
+**Local com H2 em memória** (Java 25 + Maven; ou abra no IntelliJ/VS Code)
+```bash
+mvn spring-boot:run
+```
+**Testes** (H2, não precisam de Docker): `mvn test`
+
+| O quê | URL |
+|---|---|
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| Health | http://localhost:8080/actuator/health |
+| Console H2 (só dev) | http://localhost:8080/h2-console — JDBC `jdbc:h2:mem:estoque`, user `sa`, senha vazia |
+
+## Autenticação e perfis
+
+Todas as chamadas exigem login (HTTP Basic). Na primeira execução é criado o usuário `admin`, com a senha de `ADMIN_PASSWORD` (em dev, `admin123`).
+
+| Perfil | Permissões |
+|---|---|
+| ADMIN | Tudo, inclusive usuários |
+| ESTOQUE | Produtos, movimentações, finalizar OS, relatórios de valor e Curva ABC |
+| VENDAS | Consulta de produtos, ciclo das OS (inclusive finalizar), baixo estoque |
+
+Gerenciar usuários (somente ADMIN): `POST /api/usuarios`, `GET /api/usuarios`, `PATCH /api/usuarios/{id}/status`, `PUT /api/usuarios/{id}/senha`.
+
+Nos exemplos com `curl`, use `-u USUARIO` (o curl pede a senha). Em produção, a URL é `https://SEU-DOMINIO`.
+
+## Endpoints
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST/GET | `/api/produtos` | criar / listar (paginado, `?q=` filtra por nome ou SKU) |
+| GET/PUT/DELETE | `/api/produtos/{id}` | detalhe / atualizar / inativar (exclusão lógica) |
+| POST/GET | `/api/produtos/{id}/movimentacoes` | registrar ENTRADA/SAIDA / histórico (kardex) |
+| POST/GET | `/api/ordens-servico` | criar / listar (`?status=`) |
+| GET/PUT | `/api/ordens-servico/{id}` | detalhe com itens / atualizar (só OS não encerrada) |
+| PATCH | `/api/ordens-servico/{id}/iniciar` · `aguardar-pecas` · `finalizar` · `cancelar` | transições de status |
+| GET | `/api/relatorios/baixo-estoque` | produtos com saldo <= mínimo |
+| GET | `/api/relatorios/estoque/valor` (+ `/csv`) | valor do estoque a custo e a venda |
+| GET | `/api/relatorios/curva-abc?inicio=&fim=` (+ `/csv`) | Curva ABC das saídas (padrão: últimos 30 dias) |
+
+Exemplo rápido:
+```bash
+curl -u admin -X POST localhost:8080/api/produtos -H 'Content-Type: application/json' \
+  -d '{"sku":"PNE-175","nome":"Pneu 175/70","precoCusto":300,"precoVenda":450,"estoqueMinimo":2}'
+curl -u admin -X POST localhost:8080/api/produtos/1/movimentacoes -H 'Content-Type: application/json' \
+  -d '{"tipo":"ENTRADA","quantidade":10}'
+curl -u admin -X POST localhost:8080/api/ordens-servico -H 'Content-Type: application/json' \
+  -d '{"cliente":"João","valorMaoDeObra":80,"itens":[{"produtoId":1,"quantidade":2}]}'
+curl -u admin -X PATCH localhost:8080/api/ordens-servico/1/iniciar
+curl -u admin -X PATCH localhost:8080/api/ordens-servico/1/finalizar -H 'Content-Type: application/json' -d '{"solucao":"Troca realizada"}'
+```
+
+## Regras de negócio
+
+- **Saída nunca maior que o saldo**: validada no domínio (`Produto.baixar`), sob `SELECT ... FOR UPDATE`, com `@Version` como segunda defesa e `CHECK (quantidade_estoque >= 0)` no banco como terceira.
+- **O saldo só muda por movimentação** (não há campo de estoque no cadastro). Cada movimentação guarda preço, valor total e saldo após o movimento.
+- **Estoque da OS é baixado só na finalização**, tudo ou nada, em uma transação. Se faltar peça, nada é baixado e a resposta (422) lista o que falta. Por isso cancelar não exige estorno.
+- **Status da OS**: `ABERTA → EM_ANDAMENTO ⇄ AGUARDANDO_PECAS → FINALIZADA`; qualquer estado não encerrado pode ir para `CANCELADA`. OS encerrada não pode ser alterada.
+- Preço omitido: movimentação usa custo (ENTRADA) ou venda (SAIDA); item de OS usa o preço de venda do produto.
+- Produto só pode ser inativado com estoque zero; produto inativo não entra em OS nem movimentações.
+
+## Decisões técnicas
+
+- **Concorrência**: produtos de uma OS são travados em ordem de id (sem deadlock) *antes* de ler a OS, para o saldo lido já ser o definitivo.
+- **Curva ABC**: soma feita no banco (`valor_total` gravado na movimentação, índice por tipo+data); classificação em Java puro (`CurvaAbc`), testável sem banco. Um item entra na classe pelo % acumulado *antes* dele, então o item que cruza 80% continua em A.
+- **Schema só por Flyway** (`ddl-auto: none`), SQL portável entre PostgreSQL e H2.
+- **API devolve DTOs** (nunca entidades), `open-in-view` desligado, listagem de OS sem tocar nos itens, detalhe em uma consulta (`@EntityGraph`).
+- **Erros em RFC 7807** (`application/problem+json`): 400 validação (com `erros` por campo), 404, 409 (SKU duplicado/concorrência), 422 (regra de negócio).
+- CSV pronto para Excel pt-BR (`;`, vírgula decimal, UTF-8 com BOM) e protegido contra injeção de fórmulas.
+
+## Próximos passos sugeridos
+
+Spring Security + JWT (perfis ADMIN/TECNICO), cliente como entidade própria, Testcontainers com PostgreSQL para testar os locks no banco real, custo médio ponderado nas entradas.

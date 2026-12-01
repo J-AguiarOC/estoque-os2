@@ -1,0 +1,53 @@
+package com.estoque.security;
+
+import com.estoque.model.Perfil;
+import com.estoque.model.Usuario;
+import com.estoque.repository.UsuarioRepository;
+import com.estoque.service.UsuarioService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Cria o administrador inicial quando não existe nenhum usuário.
+ * Se não houver senha configurada (ADMIN_PASSWORD), o sistema NÃO sobe: falha fechada.
+ */
+@Component
+public class AdminBootstrap implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
+
+    private final UsuarioRepository usuarios;
+    private final PasswordEncoder encoder;
+    private final String login;
+    private final String senha;
+
+    public AdminBootstrap(UsuarioRepository usuarios, PasswordEncoder encoder,
+                          @Value("${app.bootstrap.admin.login}") String login,
+                          @Value("${app.bootstrap.admin.password}") String senha) {
+        this.usuarios = usuarios;
+        this.encoder = encoder;
+        this.login = login;
+        this.senha = senha;
+    }
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+        if (usuarios.count() > 0) {
+            return;
+        }
+        if (senha == null || senha.length() < 8) {
+            throw new IllegalStateException("Nenhum usuário cadastrado. Defina ADMIN_PASSWORD "
+                    + "(mínimo 8 caracteres) no arquivo .env para criar o administrador inicial.");
+        }
+        usuarios.save(new Usuario(UsuarioService.normalizarLogin(login), "Administrador",
+                encoder.encode(senha), Perfil.ADMIN));
+        log.warn("Administrador inicial '{}' criado. Troque a senha após o primeiro acesso.", login);
+    }
+}

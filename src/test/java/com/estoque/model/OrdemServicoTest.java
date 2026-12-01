@@ -1,0 +1,86 @@
+package com.estoque.model;
+
+import com.estoque.exception.BusinessException;
+import com.estoque.model.OrdemServico.NovoItem;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class OrdemServicoTest {
+
+    private static Produto produto(long id, String sku) {
+        Produto p = new Produto(sku, "Produto " + sku, null, BigDecimal.TEN, new BigDecimal("20"), 0);
+        ReflectionTestUtils.setField(p, "id", id);
+        return p;
+    }
+
+    private static OrdemServico os(NovoItem... itens) {
+        return OrdemServico.abrir("Maria", "Barulho", new BigDecimal("50"), List.of(itens));
+    }
+
+    @Test
+    void abrirCalculaTotalComMaoDeObraMaisPecas() {
+        OrdemServico os = os(new NovoItem(produto(1, "A"), 2, new BigDecimal("20")),
+                new NovoItem(produto(2, "B"), 1, new BigDecimal("5.50")));
+
+        assertThat(os.getStatus()).isEqualTo(StatusOrdemServico.ABERTA);
+        assertThat(os.getValorTotal()).isEqualByComparingTo("95.50"); // 50 + 40 + 5,50
+    }
+
+    @Test
+    void naoPermiteProdutoRepetido() {
+        Produto a = produto(1, "A");
+        assertThatThrownBy(() -> os(new NovoItem(a, 1, BigDecimal.ONE), new NovoItem(a, 2, BigDecimal.ONE)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("repetido");
+    }
+
+    @Test
+    void fluxoValidoAteFinalizar() {
+        OrdemServico os = os();
+        os.iniciar();
+        os.aguardarPecas();
+        os.iniciar();
+        os.finalizar("  Troca feita ");
+
+        assertThat(os.getStatus()).isEqualTo(StatusOrdemServico.FINALIZADA);
+        assertThat(os.getSolucao()).isEqualTo("Troca feita");
+        assertThat(os.getDataFechamento()).isNotNull();
+    }
+
+    @Test
+    void naoFinalizaSemIniciar() {
+        assertThatThrownBy(() -> os().finalizar(null))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("transição inválida");
+    }
+
+    @Test
+    void osEncerradaNaoMudaMais() {
+        OrdemServico cancelada = os();
+        cancelada.cancelar();
+        assertThatThrownBy(cancelada::iniciar).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> cancelada.atualizar("X", null, BigDecimal.ZERO, List.of()))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void atualizarSincronizaItensEReclaculaTotal() {
+        Produto a = produto(1, "A");
+        Produto b = produto(2, "B");
+        Produto c = produto(3, "C");
+        OrdemServico os = os(new NovoItem(a, 1, new BigDecimal("10")), new NovoItem(b, 1, new BigDecimal("10")));
+
+        // A muda de quantidade, B sai, C entra
+        os.atualizar("Maria", null, new BigDecimal("0"),
+                List.of(new NovoItem(a, 3, new BigDecimal("10")), new NovoItem(c, 2, new BigDecimal("5"))));
+
+        assertThat(os.getItens()).extracting(i -> i.getProduto().getSku()).containsExactlyInAnyOrder("A", "C");
+        assertThat(os.getValorTotal()).isEqualByComparingTo("40.00"); // 30 + 10
+    }
+}
