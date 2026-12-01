@@ -9,9 +9,9 @@ public record EstoqueValorItem(
         String sku,
         String nome,
         int quantidade,
-        BigDecimal precoCusto,
+        @Custo BigDecimal precoCusto,
         BigDecimal precoVenda,
-        BigDecimal valorCusto,
+        @Custo BigDecimal valorCusto,
         BigDecimal valorVenda) {
 
     public static EstoqueValorItem from(Produto p) {

@@ -22,6 +22,9 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
  * ADMIN   -> tudo
  * ESTOQUE -> produtos, movimentações, finalização de OS, relatórios de valor e Curva ABC
  * VENDAS  -> consulta de produtos, ciclo das OS (inclusive finalização), relatório de baixo estoque
+ *
+ * Preço de custo: só ADMIN e ESTOQUE o recebem nas respostas (lista branca em
+ * {@link com.estoque.security.VisibilidadeCusto}; campos marcados com {@link com.estoque.dto.Custo}).
  */
 @Configuration
 @EnableWebSecurity

@@ -38,6 +38,7 @@ public abstract class IntegrationTestBase {
         jdbc.execute("DELETE FROM itens_ordem_servico");
         jdbc.execute("DELETE FROM ordens_servico");
         jdbc.execute("DELETE FROM produtos");
+        jdbc.execute("DELETE FROM usuarios WHERE login <> 'admin'"); // o admin do bootstrap fica
         tentativasLogin.limpar(); // contador de força bruta é estado em memória do contexto compartilhado
     }
 

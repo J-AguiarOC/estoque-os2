@@ -13,8 +13,8 @@ public record MovimentacaoResponse(
         TipoMovimentacao tipo,
         OrigemMovimentacao origem,
         int quantidade,
-        BigDecimal precoUnitario,
-        BigDecimal valorTotal,
+        @Custo BigDecimal precoUnitario, // ENTRADA (e saída manual) pode estar a preço de custo
+        @Custo BigDecimal valorTotal,
         int saldoApos,
         Long ordemServicoId,
         String observacao,

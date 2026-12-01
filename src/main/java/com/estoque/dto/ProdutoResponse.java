@@ -9,7 +9,7 @@ public record ProdutoResponse(
         String sku,
         String nome,
         String descricao,
-        BigDecimal precoCusto,
+        @Custo BigDecimal precoCusto,
         BigDecimal precoVenda,
         int quantidadeEstoque,
         int estoqueMinimo,

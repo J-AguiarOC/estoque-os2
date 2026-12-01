@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public record EstoqueValorResponse(
-        BigDecimal totalCusto,
+        @Custo BigDecimal totalCusto,
         BigDecimal totalVenda,
-        BigDecimal margemPotencial,
+        @Custo BigDecimal margemPotencial,
         List<EstoqueValorItem> itens) {
 }
