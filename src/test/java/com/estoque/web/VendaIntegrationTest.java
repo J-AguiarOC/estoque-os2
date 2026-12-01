@@ -205,6 +205,31 @@ class VendaIntegrationTest extends IntegrationTestBase {
         assertThat(ultimoNumero()).isZero(); // a venda recusada não consome número
     }
 
+    /** A tela de venda destaca cada item em falta pela lista "faltas" do Problem Details. */
+    @Test
+    void estoqueInsuficienteListaCadaFaltaComDisponivelENecessario() throws Exception {
+        long parafuso = produto("PAR-1", "10.00", "25.00", 2);
+        long porca = produto("POR-1", "1.00", "2.00", 1);
+        long arruela = produto("ARR-1", "0.10", "0.50", 100);
+        abrirCaixa(OP1, "100");
+
+        vender(OP1, "venda-0001", """
+                {"itens":[{"produtoId":%d,"quantidade":5},{"produtoId":%d,"quantidade":3},{"produtoId":%d,"quantidade":10}],
+                 "pagamentos":[{"forma":"PIX","valor":136}]}""".formatted(parafuso, porca, arruela))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(containsString("Estoque insuficiente")))
+                .andExpect(jsonPath("$.faltas.length()").value(2))
+                .andExpect(jsonPath("$.faltas[0].produtoId").value(parafuso))
+                .andExpect(jsonPath("$.faltas[0].sku").value("PAR-1"))
+                .andExpect(jsonPath("$.faltas[0].nome").value("Produto PAR-1"))
+                .andExpect(jsonPath("$.faltas[0].unidade").value("UN"))
+                .andExpect(jsonPath("$.faltas[0].disponivel").value(2))
+                .andExpect(jsonPath("$.faltas[0].necessario").value(5))
+                .andExpect(jsonPath("$.faltas[1].produtoId").value(porca))
+                .andExpect(jsonPath("$.faltas[1].disponivel").value(1))
+                .andExpect(jsonPath("$.faltas[1].necessario").value(3));
+    }
+
     @Test
     void numeracaoNaoTemLacunasDepoisDeVendaRecusada() throws Exception {
         long parafuso = produto("PAR-1", "10.00", "25.00", 3);

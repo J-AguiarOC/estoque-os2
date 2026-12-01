@@ -3,6 +3,7 @@ package com.estoque.service;
 import com.estoque.dto.VendaRequest;
 import com.estoque.dto.VendaResponse;
 import com.estoque.exception.BusinessException;
+import com.estoque.exception.EstoqueInsuficienteException;
 import com.estoque.exception.CampoInvalidoException;
 import com.estoque.exception.ConflictException;
 import com.estoque.exception.NotFoundException;
@@ -174,7 +175,7 @@ public class VendaService {
     }
 
     private static void conferirEstoque(VendaRequest req, Map<Long, Produto> porId) {
-        List<String> faltas = new ArrayList<>();
+        List<EstoqueInsuficienteException.Falta> faltas = new ArrayList<>();
         for (VendaRequest.Item i : req.itens()) {
             Produto p = porId.get(i.produtoId());
             if (!p.isAtivo()) {
@@ -182,12 +183,11 @@ public class VendaService {
             }
             BigDecimal q = p.validarQuantidade(i.quantidade());
             if (q.compareTo(p.getQuantidadeEstoque()) > 0) {
-                faltas.add("%s - %s (disponível %s, necessário %s)".formatted(p.getSku(), p.getNome(),
-                        p.formatar(p.getQuantidadeEstoque()), p.formatar(q)));
+                faltas.add(EstoqueInsuficienteException.Falta.de(p, q));
             }
         }
         if (!faltas.isEmpty()) {
-            throw new BusinessException("Estoque insuficiente: " + String.join("; ", faltas));
+            throw new EstoqueInsuficienteException("Estoque insuficiente: ", faltas);
         }
     }
 

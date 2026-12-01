@@ -5,6 +5,7 @@ import com.estoque.dto.OrdemServicoRequest;
 import com.estoque.dto.OrdemServicoResponse;
 import com.estoque.dto.OrdemServicoResumo;
 import com.estoque.exception.BusinessException;
+import com.estoque.exception.EstoqueInsuficienteException;
 import com.estoque.exception.NotFoundException;
 import com.estoque.model.AcaoAuditada;
 import com.estoque.model.ItemOrdemServico;
@@ -119,15 +120,12 @@ public class OrdemServicoService {
         OrdemServico os = obterDetalhe(id);
         os.finalizar(solucao);
 
-        List<String> faltas = os.getItens().stream()
+        List<EstoqueInsuficienteException.Falta> faltas = os.getItens().stream()
                 .filter(i -> i.getQuantidade().compareTo(i.getProduto().getQuantidadeEstoque()) > 0)
-                .map(i -> "%s - %s (disponível %s, necessário %s)".formatted(i.getProduto().getSku(),
-                        i.getProduto().getNome(), i.getProduto().formatar(i.getProduto().getQuantidadeEstoque()),
-                        i.getProduto().formatar(i.getQuantidade())))
+                .map(i -> EstoqueInsuficienteException.Falta.de(i.getProduto(), i.getQuantidade()))
                 .toList();
         if (!faltas.isEmpty()) {
-            throw new BusinessException("Estoque insuficiente para finalizar a OS %d: %s"
-                    .formatted(id, String.join("; ", faltas)));
+            throw new EstoqueInsuficienteException("Estoque insuficiente para finalizar a OS %d: ".formatted(id), faltas);
         }
 
         for (ItemOrdemServico item : os.getItens()) {

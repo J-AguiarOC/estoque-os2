@@ -3,6 +3,7 @@ package com.estoque.web;
 import com.estoque.exception.BusinessException;
 import com.estoque.exception.CampoInvalidoException;
 import com.estoque.exception.ConflictException;
+import com.estoque.exception.EstoqueInsuficienteException;
 import com.estoque.exception.NotFoundException;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -27,6 +28,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     ProblemDetail negocio(BusinessException ex) {
         return problema(HttpStatus.UNPROCESSABLE_ENTITY, "Regra de negócio violada", ex.getMessage());
+    }
+
+    /** Como o 422 comum, mais a lista "faltas" (produtoId, sku, nome, unidade, disponivel, necessario). */
+    @ExceptionHandler(EstoqueInsuficienteException.class)
+    ProblemDetail estoqueInsuficiente(EstoqueInsuficienteException ex) {
+        ProblemDetail pd = negocio(ex);
+        pd.setProperty("faltas", ex.getFaltas());
+        return pd;
     }
 
     @ExceptionHandler(NotFoundException.class)

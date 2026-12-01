@@ -5,6 +5,7 @@ import com.estoque.dto.MovimentacaoResponse;
 import com.estoque.dto.OrdemServicoRequest;
 import com.estoque.dto.OrdemServicoResponse;
 import com.estoque.exception.BusinessException;
+import com.estoque.exception.EstoqueInsuficienteException;
 import com.estoque.model.OrigemMovimentacao;
 import com.estoque.model.StatusOrdemServico;
 import org.junit.jupiter.api.Test;
@@ -56,8 +57,15 @@ class OrdemServicoIntegrationTest extends IntegrationTestBase {
         ordemServicoService.iniciar(os.id());
 
         assertThatThrownBy(() -> ordemServicoService.finalizar(os.id(), null))
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("P-2");
+                .isInstanceOf(EstoqueInsuficienteException.class)
+                .hasMessageContaining("P-2")
+                .satisfies(e -> assertThat(((EstoqueInsuficienteException) e).getFaltas())
+                        .singleElement()
+                        .satisfies(f -> {
+                            assertThat(f.produtoId()).isEqualTo(p2);
+                            assertThat(f.disponivel()).isEqualByComparingTo("1");
+                            assertThat(f.necessario()).isEqualByComparingTo("2");
+                        }));
 
         assertSaldo(p1, "10"); // tudo ou nada: P-1 também não foi baixado
         assertSaldo(p2, "1");
