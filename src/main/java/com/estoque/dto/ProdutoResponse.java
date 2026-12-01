@@ -13,6 +13,7 @@ public record ProdutoResponse(
         @Custo BigDecimal precoCusto,
         BigDecimal precoVenda,
         UnidadeMedida unidade,
+        String codigoBarras,
         BigDecimal quantidadeEstoque,
         BigDecimal estoqueMinimo,
         boolean abaixoDoMinimo,
@@ -20,7 +21,7 @@ public record ProdutoResponse(
 
     public static ProdutoResponse from(Produto p) {
         return new ProdutoResponse(p.getId(), p.getSku(), p.getNome(), p.getDescricao(),
-                p.getPrecoCusto(), p.getPrecoVenda(), p.getUnidade(), p.getQuantidadeEstoque(),
+                p.getPrecoCusto(), p.getPrecoVenda(), p.getUnidade(), p.getCodigoBarras(), p.getQuantidadeEstoque(),
                 p.getEstoqueMinimo(), p.abaixoDoMinimo(), p.isAtivo());
     }
 }

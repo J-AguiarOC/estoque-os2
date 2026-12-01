@@ -56,6 +56,10 @@ public class Produto {
     @Column(nullable = false, length = 3)
     private UnidadeMedida unidade = UnidadeMedida.UN;
 
+    /** EAN/GTIN lido pelo leitor: opcional, único, 8 a 14 dígitos (zeros à esquerda contam). */
+    @Column(length = 14, unique = true)
+    private String codigoBarras;
+
     @Column(nullable = false)
     private boolean ativo = true;
 
@@ -73,6 +77,22 @@ public class Produto {
 
     public static String normalizarSku(String sku) {
         return sku.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /** Sem espaços; vazio vira null (produto sem código). Formato inválido: BusinessException. */
+    public static String normalizarCodigoBarras(String codigo) {
+        if (codigo == null || codigo.isBlank()) {
+            return null;
+        }
+        String c = codigo.trim();
+        if (!c.matches("\\d{8,14}")) {
+            throw new BusinessException("Código de barras deve ter de 8 a 14 dígitos (recebido '%s')".formatted(c));
+        }
+        return c;
+    }
+
+    public void definirCodigoBarras(String codigo) {
+        this.codigoBarras = normalizarCodigoBarras(codigo);
     }
 
     public void atualizar(String sku, String nome, String descricao, BigDecimal precoCusto,
@@ -162,5 +182,6 @@ public class Produto {
     public BigDecimal getQuantidadeEstoque() { return quantidadeEstoque; }
     public BigDecimal getEstoqueMinimo() { return estoqueMinimo; }
     public UnidadeMedida getUnidade() { return unidade; }
+    public String getCodigoBarras() { return codigoBarras; }
     public boolean isAtivo() { return ativo; }
 }

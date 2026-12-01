@@ -52,6 +52,12 @@ public class ProdutoController {
         return produtos.listar(q, pageable);
     }
 
+    /** Leitor de código de barras da tela de venda (todos os perfis logados). */
+    @GetMapping("/codigo/{codigo}")
+    public ProdutoResponse buscarPorCodigoBarras(@PathVariable String codigo) {
+        return produtos.buscarPorCodigoBarras(codigo);
+    }
+
     @GetMapping("/{id}")
     public ProdutoResponse buscar(@PathVariable Long id) {
         return produtos.buscar(id);

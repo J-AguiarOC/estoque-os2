@@ -16,6 +16,25 @@ class ProdutoTest {
     }
 
     @Test
+    void codigoDeBarrasOpcionalComOitoACatorzeDigitos() {
+        Produto p = novo();
+        assertThat(p.getCodigoBarras()).isNull();
+
+        p.definirCodigoBarras(" 07891234567895 ");
+        assertThat(p.getCodigoBarras()).isEqualTo("07891234567895");
+        p.definirCodigoBarras("78912345");
+        assertThat(p.getCodigoBarras()).isEqualTo("78912345");
+        p.definirCodigoBarras("  ");
+        assertThat(p.getCodigoBarras()).isNull();
+
+        for (String invalido : new String[] {"1234567", "123456789012345", "7891234A", "7891-2345"}) {
+            assertThatThrownBy(() -> p.definirCodigoBarras(invalido))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("8 a 14 dígitos");
+        }
+    }
+
+    @Test
     void normalizaSkuNomeEValores() {
         Produto p = novo();
         assertThat(p.getSku()).isEqualTo("AB-1");

@@ -19,10 +19,18 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
 
     boolean existsBySkuAndIdNot(String sku, Long id);
 
+    boolean existsByCodigoBarras(String codigoBarras);
+
+    boolean existsByCodigoBarrasAndIdNot(String codigoBarras, Long id);
+
+    Optional<Produto> findByCodigoBarrasAndAtivoTrue(String codigoBarras);
+
+    /** Parte do nome, parte do SKU ou o código de barras exato (escopo 4.1). */
     @Query("""
             select p from Produto p
             where p.ativo = true
-              and (lower(p.nome) like lower(concat('%', :q, '%')) or p.sku like upper(concat('%', :q, '%')))
+              and (lower(p.nome) like lower(concat('%', :q, '%')) or p.sku like upper(concat('%', :q, '%'))
+                   or p.codigoBarras = :q)
             """)
     Page<Produto> buscar(@Param("q") String q, Pageable pageable);
 

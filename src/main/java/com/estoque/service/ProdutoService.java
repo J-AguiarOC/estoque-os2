@@ -32,8 +32,13 @@ public class ProdutoService {
         if (produtos.existsBySku(sku)) {
             throw new ConflictException("Já existe um produto com o SKU " + sku);
         }
+        String codigo = Produto.normalizarCodigoBarras(req.codigoBarras());
+        if (codigo != null && produtos.existsByCodigoBarras(codigo)) {
+            throw codigoEmUso(codigo);
+        }
         Produto p = new Produto(sku, req.nome(), req.descricao(), req.precoCusto(),
                 req.precoVenda(), req.estoqueMinimo(), req.unidade());
+        p.definirCodigoBarras(codigo);
         return ProdutoResponse.from(produtos.save(p));
     }
 
@@ -43,6 +48,13 @@ public class ProdutoService {
         String sku = Produto.normalizarSku(req.sku());
         if (produtos.existsBySkuAndIdNot(sku, id)) {
             throw new ConflictException("Já existe um produto com o SKU " + sku);
+        }
+        if (req.codigoBarras() != null) { // omitido mantém o atual; "" remove
+            String codigo = Produto.normalizarCodigoBarras(req.codigoBarras());
+            if (codigo != null && produtos.existsByCodigoBarrasAndIdNot(codigo, id)) {
+                throw codigoEmUso(codigo);
+            }
+            p.definirCodigoBarras(codigo);
         }
         BigDecimal custoAnterior = p.getPrecoCusto();
         BigDecimal vendaAnterior = p.getPrecoVenda();
@@ -63,6 +75,17 @@ public class ProdutoService {
     @Transactional(readOnly = true)
     public ProdutoResponse buscar(Long id) {
         return ProdutoResponse.from(obter(id));
+    }
+
+    /** O que o leitor lê na tela de venda: só produto ativo. */
+    @Transactional(readOnly = true)
+    public ProdutoResponse buscarPorCodigoBarras(String codigo) {
+        return produtos.findByCodigoBarrasAndAtivoTrue(codigo.trim()).map(ProdutoResponse::from)
+                .orElseThrow(() -> new NotFoundException("Nenhum produto ativo com o código de barras " + codigo));
+    }
+
+    private static ConflictException codigoEmUso(String codigo) {
+        return new ConflictException("Já existe um produto com o código de barras " + codigo);
     }
 
     @Transactional(readOnly = true)
