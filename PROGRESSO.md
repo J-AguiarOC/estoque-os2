@@ -45,5 +45,37 @@ Testes: 79, sem falhas (eram 42 no início da etapa 1). Também conferido com `c
 - Rodar `scripts/backup.sh`. No PostgreSQL o `ALTER ... TYPE` reescreve as tabelas com lock exclusivo (segundos no volume atual): aplicar fora do horário de uso.
 - A V4 foi testada no H2 e num PostgreSQL 16 descartável (`MigracaoV4Test` com `-Dmigracao.url=jdbc:postgresql://...`): dados preservados e CHECK mantidos. Ainda vale testar sobre uma cópia do banco de produção antes do deploy.
 
+## Etapa 4: Vendas e caixa (em andamento, branch `etapa4/caixa`, criada a partir de `etapa3/quantidades-decimais`)
+
+### 4B. Caixa e perfil CAIXA (concluído em 2026-12-01)
+
+| Commit | O que mudou |
+|--------|-------------|
+| `66febfa` | Migração `V5__caixa.sql`: perfil CAIXA no CHECK de `usuarios`, tabelas `caixas`, `movimentos_caixa` e `conferencias_caixa`. Entidade `Caixa` com as regras; enum `FormaPagamento` (`DINHEIRO, PIX, DEBITO, CREDITO`). |
+| `8d13292` | `CaixaService` e `/api/caixas`: abrir, sangria, suprimento, fechar, listar, detalhe e `atual`. |
+| `9bf21e2` | Permissões da seção 5 do escopo no `SecurityConfig`. |
+
+Regras, cada uma com teste (`CaixaTest`, `CaixaIntegrationTest`, `PerfilCaixaIntegrationTest`):
+- Abertura com fundo de troco ≥ 0. **Um caixa aberto por operador**: 409 na aplicação e UNIQUE em `operador_aberto_id` no banco. Testado com 8 aberturas simultâneas (uma só conclui) e com INSERT direto.
+- Sangria e suprimento com valor > 0 e motivo obrigatório. A sangria não passa do dinheiro em caixa (422).
+- O fechamento grava as 4 formas: esperado, contado e diferença (`contado - esperado`), além dos totais, de quem fechou e da observação. Forma não informada = 0; forma repetida = 400. Caixa fechado é imutável (422).
+- Posse: o operador só vê e opera o próprio caixa (o alheio responde 404). O ADMIN opera e fecha qualquer um. VENDAS consulta todos e opera só o próprio. O perfil CAIXA lista só os próprios, mesmo passando `?operador=`.
+- Permissões: CAIXA consulta produtos sem custo e não acessa OS, cadastro, movimentação manual, usuários, auditoria nem relatórios. ESTOQUE é barrado em `/api/caixas` e `/api/vendas`. Cancelar e devolver venda é só do ADMIN; relatórios de vendas, só ADMIN e VENDAS.
+
+Testes: 139, sem falhas (eram 102).
+
+### Decisões
+- **Dinheiro esperado** = fundo + suprimentos - sangrias + vendas em dinheiro (líquidas de troco). Nas demais formas, o esperado é a soma das vendas na forma. Até a 4C não há vendas: `CaixaService.vendasPorForma` devolve vazio e é o único ponto a preencher.
+- **Fechamento cego**: esperado e diferença só aparecem na resposta depois do fechamento. A mensagem de sangria recusada não informa o saldo.
+- **Trava do caixa** (`findByIdForUpdate`) em sangria, suprimento e fechamento. A venda da 4C deve travar a mesma linha, para não entrar venda num caixa que está sendo fechado.
+- **ADMIN fecha caixa alheio** (operador que foi embora sem fechar): `fechadoPor` guarda quem fechou.
+- **CAIXA e relatórios de vendas**: por enquanto o CAIXA vê só o próprio fechamento, em `GET /api/caixas/{id}`. `/api/relatorios/vendas/**` fica para ADMIN e VENDAS. Liberar ao CAIXA só quando o filtro por operador existir (etapa 6).
+- Rotas `/api/vendas/**` já protegidas por perfil, antes de existirem, para a 4C nascer com a barreira.
+
+### Pendências
+- 4C: `POST /api/vendas` exige caixa aberto e trava o caixa; preencher `vendasPorForma`; limite de desconto e alteração de preço só ADMIN (AUDITORIA #13).
+- A V5 foi testada só no H2. Antes do deploy, rodar contra um PostgreSQL descartável.
+- Etapa 3: o código de barras ainda falta e entra como **V6**, a partir desta branch (a V5 já é do caixa).
+
 ## Próximo passo
-Continuar a etapa 3: código de barras no produto e busca por ele (critério: um produto é encontrado pelo código de barras).
+Código de barras no produto (etapa 3, migração V6) ou a etapa 4C (venda atômica), a partir de `etapa4/caixa`.

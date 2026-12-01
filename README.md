@@ -31,7 +31,10 @@ Todas as chamadas exigem login (HTTP Basic). Na primeira execução é criado o 
 |---|---|
 | ADMIN | Tudo, inclusive usuários |
 | ESTOQUE | Produtos, movimentações, finalizar OS, relatórios de valor e Curva ABC |
-| VENDAS | Consulta de produtos, ciclo das OS (inclusive finalizar), baixo estoque |
+| VENDAS | Consulta de produtos, ciclo das OS (inclusive finalizar), baixo estoque; PDV: vender, o próprio caixa e consulta de todos os caixas |
+| CAIXA | Operador do PDV: consulta de produtos (sem custo), vender e o próprio caixa. Não acessa OS, cadastro, usuários nem relatórios |
+
+Cancelar e devolver venda: só ADMIN. Preço de custo: só ADMIN e ESTOQUE.
 
 Gerenciar usuários (somente ADMIN): `POST /api/usuarios`, `GET /api/usuarios`, `PATCH /api/usuarios/{id}/status`, `PUT /api/usuarios/{id}/senha`.
 
@@ -50,6 +53,10 @@ Nos exemplos com `curl`, use `-u USUARIO` (o curl pede a senha). Em produção, 
 | GET | `/api/relatorios/baixo-estoque` | produtos com saldo <= mínimo |
 | GET | `/api/relatorios/estoque/valor` (+ `/csv`) | valor do estoque a custo e a venda |
 | GET | `/api/relatorios/curva-abc?inicio=&fim=` (+ `/csv`) | Curva ABC das saídas (padrão: últimos 30 dias) |
+| POST | `/api/caixas/abrir` | abre o caixa de quem está logado (`{"fundoTroco":100}`); 409 se já houver um aberto |
+| POST | `/api/caixas/{id}/sangria` · `suprimento` | retirada / reforço (`{"valor":50,"motivo":"..."}`) |
+| POST | `/api/caixas/{id}/fechar` | conferência por forma de pagamento (`{"contagens":[{"forma":"DINHEIRO","valorContado":350}]}`) |
+| GET | `/api/caixas` (`?status=&operador=`) · `/api/caixas/{id}` · `/api/caixas/atual` | listar / detalhe / caixa aberto de quem está logado |
 
 Exemplo rápido:
 ```bash
@@ -75,6 +82,7 @@ curl -u admin -X PATCH localhost:8080/api/ordens-servico/1/finalizar -H 'Content
 - Preço omitido: movimentação usa custo (ENTRADA) ou venda (SAIDA); item de OS usa o preço de venda do produto.
 - **Quantidades decimais**: 3 casas (`NUMERIC(15,3)`). Unidade do produto: `UN` (padrão), `KG`, `G`, `M`, `L`; `UN` e `G` só aceitam inteiros (fração dá 422). Mais de 3 casas dá 400, nunca é arredondado. Valores (`preço × quantidade`) são arredondados a 2 casas. Ao atualizar o produto sem `unidade`, a atual é mantida; não é possível passar para `UN`/`G` com saldo fracionado.
 - Produto só pode ser inativado com estoque zero; produto inativo não entra em OS nem movimentações.
+- **Caixa**: um aberto por operador (também garantido no banco). Sangria e suprimento exigem motivo; a sangria não passa do dinheiro em caixa. O fechamento grava, para DINHEIRO, PIX, DEBITO e CREDITO, o esperado, o contado (forma não informada = 0) e a diferença (`contado - esperado`: positiva é sobra). Dinheiro esperado = fundo + suprimentos - sangrias + vendas em dinheiro. Caixa fechado não muda. O operador mexe só no próprio caixa; o ADMIN opera e fecha qualquer um; caixa alheio responde 404. Esperado e diferença só aparecem depois do fechamento (fechamento cego).
 
 ## Decisões técnicas
 
