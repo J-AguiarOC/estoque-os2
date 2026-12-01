@@ -26,5 +26,24 @@ Testes: 79, sem falhas (eram 42 no início da etapa 1). Também conferido com `c
 - Etapa 4: a política de quem pode mudar o preço ou dar desconto (AUDITORIA #13); auditar o cancelamento de venda, a devolução e o desconto acima do limite (basta acrescentar ao enum `AcaoAuditada`); dar ao perfil CAIXA as rotas no `SecurityConfig`.
 - Movimentações de estoque ainda não guardam o usuário (AUDITORIA #21, parcial).
 
+## Etapa 3: Produto ampliado (em andamento, branch `etapa3/quantidades-decimais`)
+
+### Quantidades decimais e unidade de medida (concluído em 2026-12-01)
+- Migração `V4__quantidades_decimais.sql`: saldo, mínimo, quantidades de item de OS e de movimentação e `saldo_apos` passam de `INTEGER` para `NUMERIC(15,3)`. A conversão não perde dado (`n` vira `n.000`; testado com o maior `INTEGER` em `MigracaoV4Test`). Coluna `produtos.unidade` (`UN, KG, G, M, L`) com CHECK; produtos existentes viram `UN`.
+- `util/Quantidade` (3 casas, recusa mais em vez de arredondar) e `model/UnidadeMedida` (`UN` e `G` inteiras).
+- A regra de unidade fica no domínio (`Produto.validarQuantidade`), usada por `baixar`/`repor` e pelo item de OS.
+- `valorTotal` da movimentação, `subtotal` do item e valores do relatório de estoque são arredondados a 2 casas (`Dinheiro.de`, HALF_UP).
+- Respostas trazem `unidade`; CSV do valor do estoque ganhou a coluna "Unidade".
+- Testes: 102, sem falhas (eram 79).
+
+### Decisões
+- **3 casas** cobrem grama, milímetro e mililitro. 12 dígitos inteiros sobram em relação ao antigo `INTEGER`.
+- **Unidade omitida ao atualizar mantém a atual**, para um cliente antigo não transformar um produto KG em UN sem querer. Ao criar, o padrão é `UN`.
+- **Mudar para unidade inteira** com saldo ou mínimo fracionado dá 422.
+
+### Antes do deploy em produção
+- Rodar `scripts/backup.sh`. No PostgreSQL o `ALTER ... TYPE` reescreve as tabelas com lock exclusivo (segundos no volume atual): aplicar fora do horário de uso.
+- A V4 não foi testada contra PostgreSQL real nesta sessão, só no H2 (`MODE=PostgreSQL`). Conferir com `docker compose up -d --build` sobre uma cópia do banco.
+
 ## Próximo passo
-Etapa 3 (produto ampliado). Antes, confirmar com o cliente se a loja vende por peso ou por metro (escopo do PDV, seção 10, pergunta 1).
+Continuar a etapa 3: código de barras no produto e busca por ele (critério: um produto é encontrado pelo código de barras).

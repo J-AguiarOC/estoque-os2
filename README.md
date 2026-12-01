@@ -57,6 +57,9 @@ curl -u admin -X POST localhost:8080/api/produtos -H 'Content-Type: application/
   -d '{"sku":"PNE-175","nome":"Pneu 175/70","precoCusto":300,"precoVenda":450,"estoqueMinimo":2}'
 curl -u admin -X POST localhost:8080/api/produtos/1/movimentacoes -H 'Content-Type: application/json' \
   -d '{"tipo":"ENTRADA","quantidade":10}'
+# produto vendido por peso: unidade KG e quantidades com até 3 casas
+curl -u admin -X POST localhost:8080/api/produtos -H 'Content-Type: application/json'   -d '{"sku":"FIO-25","nome":"Fio de cobre 2,5mm","precoCusto":40,"precoVenda":65,"unidade":"KG","estoqueMinimo":0.5}'
+curl -u admin -X POST localhost:8080/api/produtos/2/movimentacoes -H 'Content-Type: application/json'   -d '{"tipo":"ENTRADA","quantidade":1.250}'
 curl -u admin -X POST localhost:8080/api/ordens-servico -H 'Content-Type: application/json' \
   -d '{"cliente":"João","valorMaoDeObra":80,"itens":[{"produtoId":1,"quantidade":2}]}'
 curl -u admin -X PATCH localhost:8080/api/ordens-servico/1/iniciar
@@ -70,6 +73,7 @@ curl -u admin -X PATCH localhost:8080/api/ordens-servico/1/finalizar -H 'Content
 - **Estoque da OS é baixado só na finalização**, tudo ou nada, em uma transação. Se faltar peça, nada é baixado e a resposta (422) lista o que falta. Por isso cancelar não exige estorno.
 - **Status da OS**: `ABERTA → EM_ANDAMENTO ⇄ AGUARDANDO_PECAS → FINALIZADA`; qualquer estado não encerrado pode ir para `CANCELADA`. OS encerrada não pode ser alterada.
 - Preço omitido: movimentação usa custo (ENTRADA) ou venda (SAIDA); item de OS usa o preço de venda do produto.
+- **Quantidades decimais**: 3 casas (`NUMERIC(15,3)`). Unidade do produto: `UN` (padrão), `KG`, `G`, `M`, `L`; `UN` e `G` só aceitam inteiros (fração dá 422). Mais de 3 casas dá 400, nunca é arredondado. Valores (`preço × quantidade`) são arredondados a 2 casas. Ao atualizar o produto sem `unidade`, a atual é mantida; não é possível passar para `UN`/`G` com saldo fracionado.
 - Produto só pode ser inativado com estoque zero; produto inativo não entra em OS nem movimentações.
 
 ## Decisões técnicas
