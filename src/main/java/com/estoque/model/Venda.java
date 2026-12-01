@@ -23,7 +23,10 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Venda de balcão concluída. Regras de valor (o estoque e as permissões ficam no VendaService):
@@ -34,6 +37,10 @@ import java.util.List;
  *   <li>a soma dos pagamentos cobre o total; troco só sai do dinheiro (PIX e cartão não passam do total).</li>
  * </ul>
  * Preços, descontos, SKU e nome ficam gravados: mudar o cadastro depois não altera a venda.
+ * <p>
+ * Cancelamento e devolução (só ADMIN, no serviço) nunca apagam a venda: geram uma {@link Devolucao} com
+ * o que voltou e quanto voltou ao cliente. O valor devolvido é o líquido do item, incluindo a parte dele
+ * no desconto da venda; a última unidade de um item leva o que falta, e assim tudo fecha com o total.
  */
 @Entity
 @Table(name = "vendas")
@@ -46,6 +53,12 @@ public class Venda {
     /** Pagamento informado pelo operador; no dinheiro, {@code valor} é o que o cliente entregou. */
     public record NovoPagamento(FormaPagamento forma, BigDecimal valor) {
     }
+
+    /** Como o dinheiro volta ao cliente numa devolução. */
+    public record NovoReembolso(FormaPagamento forma, BigDecimal valor) {
+    }
+
+    private static final BigDecimal CENTAVO = new BigDecimal("0.01");
 
     private static final BigDecimal CEM = new BigDecimal("100");
 
@@ -83,6 +96,9 @@ public class Venda {
     @Column(nullable = false, precision = 14, scale = 2, updatable = false)
     private BigDecimal troco;
 
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal valorDevolvido = Dinheiro.ZERO;
+
     @Column(nullable = false, length = 64, updatable = false)
     private String chaveIdempotencia;
 
@@ -102,6 +118,10 @@ public class Venda {
     @OneToMany(mappedBy = "venda", cascade = CascadeType.ALL)
     @OrderBy("id")
     private List<Pagamento> pagamentos = new ArrayList<>();
+
+    @OneToMany(mappedBy = "venda", cascade = CascadeType.ALL)
+    @OrderBy("id")
+    private List<Devolucao> devolucoes = new ArrayList<>();
 
     protected Venda() {
     }
@@ -198,6 +218,193 @@ public class Venda {
         }
     }
 
+    /**
+     * Cancela a venda devolvendo tudo o que ainda não voltou. Sem reembolsos informados, o dinheiro volta
+     * nas mesmas formas em que foi pago (descontado o que já foi reembolsado).
+     */
+    public Devolucao cancelar(String motivo, String login, Caixa caixa, List<NovoReembolso> reembolsos) {
+        exigirConcluida();
+        Map<ItemVenda, BigDecimal> restantes = new LinkedHashMap<>();
+        for (ItemVenda item : itens) {
+            if (item.restante().signum() > 0) {
+                restantes.put(item, item.restante());
+            }
+        }
+        if (restantes.isEmpty()) {
+            throw new BusinessException("Todos os itens da venda #%d já foram devolvidos".formatted(numero));
+        }
+        Devolucao d = registrarDevolucao(TipoDevolucao.CANCELAMENTO, restantes, motivo, login, caixa, reembolsos);
+        this.status = StatusVenda.CANCELADA;
+        return d;
+    }
+
+    /**
+     * Devolve parte dos itens. Sem reembolsos informados, o dinheiro volta na forma em que a venda foi paga;
+     * venda paga em mais de uma forma exige informar.
+     */
+    public Devolucao devolver(Map<ItemVenda, BigDecimal> quantidades, String motivo, String login, Caixa caixa,
+                              List<NovoReembolso> reembolsos) {
+        exigirConcluida();
+        if (quantidades == null || quantidades.isEmpty()) {
+            throw new BusinessException("Informe os itens a devolver");
+        }
+        Map<ItemVenda, BigDecimal> validadas = new LinkedHashMap<>();
+        for (Map.Entry<ItemVenda, BigDecimal> e : quantidades.entrySet()) {
+            ItemVenda item = e.getKey();
+            if (!itens.contains(item)) {
+                throw new BusinessException("O item %s não pertence à venda #%d".formatted(item.getSku(), numero));
+            }
+            BigDecimal q = item.getProduto().validarQuantidade(e.getValue());
+            if (q.compareTo(item.restante()) > 0) {
+                throw new BusinessException("Devolução de %s do produto %s maior que o que resta para devolver (%s)"
+                        .formatted(item.getProduto().formatar(q), item.getSku(),
+                                item.getProduto().formatar(item.restante())));
+            }
+            validadas.put(item, q);
+        }
+        return registrarDevolucao(TipoDevolucao.DEVOLUCAO, validadas, motivo, login, caixa, reembolsos);
+    }
+
+    /** Calcula tudo, valida o reembolso e só então altera a venda (falha não deixa nada pela metade). */
+    private Devolucao registrarDevolucao(TipoDevolucao tipo, Map<ItemVenda, BigDecimal> quantidades, String motivo,
+                                         String login, Caixa caixa, List<NovoReembolso> pedidos) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new BusinessException("Informe o motivo");
+        }
+        if (!caixa.isAberto()) {
+            throw new BusinessException("O caixa %d está fechado: o reembolso precisa de um caixa aberto"
+                    .formatted(caixa.getId()));
+        }
+        Map<ItemVenda, BigDecimal> liquidos = liquidosPorItem();
+        Map<ItemVenda, BigDecimal> valores = new LinkedHashMap<>();
+        BigDecimal valor = Dinheiro.ZERO;
+        for (Map.Entry<ItemVenda, BigDecimal> e : quantidades.entrySet()) {
+            ItemVenda item = e.getKey();
+            BigDecimal q = e.getValue();
+            BigDecimal aindaNaoDevolvido = liquidos.get(item).subtract(item.getValorDevolvido());
+            BigDecimal v = q.compareTo(item.restante()) == 0 ? aindaNaoDevolvido
+                    : liquidos.get(item).multiply(q).divide(item.getQuantidade(), 2, RoundingMode.HALF_UP)
+                            .min(aindaNaoDevolvido);
+            valores.put(item, v);
+            valor = valor.add(v);
+        }
+        List<NovoReembolso> reembolsos = definirReembolsos(tipo, valor, pedidos);
+
+        Devolucao d = new Devolucao(this, caixa, tipo, motivo.trim(), login);
+        for (Map.Entry<ItemVenda, BigDecimal> e : quantidades.entrySet()) {
+            ItemVenda item = e.getKey();
+            item.registrarDevolucao(e.getValue(), valores.get(item));
+            d.adicionarItem(item, e.getValue(), valores.get(item));
+        }
+        reembolsos.forEach(r -> d.adicionarReembolso(r.forma(), Dinheiro.de(r.valor())));
+        this.valorDevolvido = valorDevolvido.add(valor);
+        devolucoes.add(d);
+        return d;
+    }
+
+    /**
+     * Reembolsos somam exatamente o valor devolvido, e nenhuma forma devolve mais do que foi paga nela
+     * (descontado o que já voltou). Sem pedido: cancelamento espelha o que resta de cada forma; devolução
+     * usa a forma única da venda.
+     */
+    private List<NovoReembolso> definirReembolsos(TipoDevolucao tipo, BigDecimal valor, List<NovoReembolso> pedidos) {
+        Map<FormaPagamento, BigDecimal> disponivel = new EnumMap<>(FormaPagamento.class);
+        for (Pagamento p : pagamentos) {
+            disponivel.merge(p.getForma(), p.getValor(), BigDecimal::add);
+        }
+        for (Devolucao d : devolucoes) {
+            for (Reembolso r : d.getReembolsos()) {
+                disponivel.merge(r.getForma(), r.getValor().negate(), BigDecimal::add);
+            }
+        }
+        disponivel.values().removeIf(v -> v.signum() <= 0);
+
+        if (pedidos == null || pedidos.isEmpty()) {
+            if (valor.signum() == 0) {
+                return List.of();
+            }
+            if (tipo == TipoDevolucao.CANCELAMENTO) {
+                List<NovoReembolso> espelho = disponivel.entrySet().stream()
+                        .map(e -> new NovoReembolso(e.getKey(), e.getValue())).toList();
+                BigDecimal soma = espelho.stream().map(NovoReembolso::valor).reduce(Dinheiro.ZERO, BigDecimal::add);
+                if (soma.compareTo(valor) == 0) {
+                    return espelho;
+                }
+            } else if (disponivel.size() == 1) {
+                return List.of(new NovoReembolso(disponivel.keySet().iterator().next(), valor));
+            }
+            throw new BusinessException("Informe como o valor de %s volta ao cliente (reembolsos por forma de pagamento)"
+                    .formatted(valor.toPlainString()));
+        }
+
+        Map<FormaPagamento, BigDecimal> pedidoPorForma = new EnumMap<>(FormaPagamento.class);
+        BigDecimal soma = Dinheiro.ZERO;
+        for (NovoReembolso r : pedidos) {
+            BigDecimal v = Dinheiro.de(r.valor());
+            if (v.signum() <= 0) {
+                throw new BusinessException("O valor de cada reembolso deve ser maior que zero");
+            }
+            pedidoPorForma.merge(r.forma(), v, BigDecimal::add);
+            soma = soma.add(v);
+        }
+        if (soma.compareTo(valor) != 0) {
+            throw new BusinessException("Os reembolsos somam %s, mas o valor devolvido é %s"
+                    .formatted(soma.toPlainString(), valor.toPlainString()));
+        }
+        for (Map.Entry<FormaPagamento, BigDecimal> e : pedidoPorForma.entrySet()) {
+            BigDecimal limite = disponivel.getOrDefault(e.getKey(), Dinheiro.ZERO);
+            if (e.getValue().compareTo(limite) > 0) {
+                throw new BusinessException("Reembolso em %s (%s) maior que o pago nessa forma e ainda não devolvido (%s)"
+                        .formatted(e.getKey(), e.getValue().toPlainString(), limite.toPlainString()));
+            }
+        }
+        return pedidos;
+    }
+
+    /**
+     * Valor líquido de cada item: o total do item menos a parte dele no desconto da venda.
+     * Rateio proporcional em centavos pelo maior resto: a soma dá exatamente o total da venda e nenhum
+     * item recebe mais desconto do que vale.
+     */
+    public Map<ItemVenda, BigDecimal> liquidosPorItem() {
+        Map<ItemVenda, BigDecimal> liquidos = new LinkedHashMap<>();
+        BigDecimal base = subtotal.subtract(descontoItens);
+        if (descontoVenda.signum() == 0 || base.signum() == 0) {
+            itens.forEach(i -> liquidos.put(i, i.getTotal()));
+            return liquidos;
+        }
+        int n = itens.size();
+        BigDecimal[] parte = new BigDecimal[n];
+        BigDecimal[] resto = new BigDecimal[n];
+        BigDecimal rateado = Dinheiro.ZERO;
+        for (int k = 0; k < n; k++) {
+            BigDecimal exato = descontoVenda.multiply(itens.get(k).getTotal()).divide(base, 10, RoundingMode.DOWN);
+            parte[k] = exato.setScale(2, RoundingMode.DOWN);
+            resto[k] = exato.subtract(parte[k]);
+            rateado = rateado.add(parte[k]);
+        }
+        int centavos = descontoVenda.subtract(rateado).divide(CENTAVO, 0, RoundingMode.UNNECESSARY).intValueExact();
+        List<Integer> ordem = new ArrayList<>();
+        for (int k = 0; k < n; k++) {
+            ordem.add(k);
+        }
+        ordem.sort((a, b) -> resto[b].compareTo(resto[a])); // estável: empate fica com o item que vem antes
+        for (int k = 0; k < centavos; k++) {
+            int idx = ordem.get(k);
+            parte[idx] = parte[idx].add(CENTAVO);
+        }
+        for (int k = 0; k < n; k++) {
+            liquidos.put(itens.get(k), itens.get(k).getTotal().subtract(parte[k]));
+        }
+        return liquidos;
+    }
+
+    private void exigirConcluida() {
+        if (status != StatusVenda.CONCLUIDA) {
+            throw new BusinessException("Venda #%d está %s".formatted(numero, status));
+        }
+    }
+
     /** Desconto total (itens + venda) em % do subtotal bruto, com 2 casas. */
     public BigDecimal percentualDesconto() {
         return getDescontoTotal().multiply(CEM).divide(subtotal, 2, RoundingMode.HALF_UP);
@@ -230,9 +437,11 @@ public class Venda {
     public BigDecimal getDescontoVenda() { return descontoVenda; }
     public BigDecimal getTotal() { return total; }
     public BigDecimal getTroco() { return troco; }
+    public BigDecimal getValorDevolvido() { return valorDevolvido; }
     public String getChaveIdempotencia() { return chaveIdempotencia; }
     public String getHashRequisicao() { return hashRequisicao; }
     public LocalDateTime getDataHora() { return dataHora; }
     public List<ItemVenda> getItens() { return Collections.unmodifiableList(itens); }
     public List<Pagamento> getPagamentos() { return Collections.unmodifiableList(pagamentos); }
+    public List<Devolucao> getDevolucoes() { return Collections.unmodifiableList(devolucoes); }
 }

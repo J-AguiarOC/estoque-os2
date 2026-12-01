@@ -2,6 +2,7 @@ package com.estoque.model;
 
 import com.estoque.exception.BusinessException;
 import com.estoque.util.Dinheiro;
+import com.estoque.util.Quantidade;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,7 +17,10 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 
-/** Item vendido, com cópia de SKU, nome, unidade e preços do momento da venda. Imutável. */
+/**
+ * Item vendido, com cópia de SKU, nome, unidade e preços do momento da venda. Só mudam o quanto já
+ * foi devolvido (quantidade e valor), pela {@link Venda}.
+ */
 @Entity
 @Table(name = "itens_venda")
 public class ItemVenda {
@@ -64,6 +68,13 @@ public class ItemVenda {
     @Column(nullable = false, precision = 14, scale = 2, updatable = false)
     private BigDecimal total;
 
+    @Column(nullable = false, precision = 15, scale = 3)
+    private BigDecimal quantidadeDevolvida = Quantidade.ZERO;
+
+    /** Valor líquido (com a parte do desconto da venda) já devolvido ao cliente. */
+    @Column(nullable = false, precision = 14, scale = 2)
+    private BigDecimal valorDevolvido = Dinheiro.ZERO;
+
     protected ItemVenda() {
     }
 
@@ -94,6 +105,19 @@ public class ItemVenda {
         this.total = subtotal.subtract(this.desconto);
     }
 
+    /** Quantidade que ainda pode ser devolvida. */
+    public BigDecimal restante() {
+        return quantidade.subtract(quantidadeDevolvida);
+    }
+
+    void registrarDevolucao(BigDecimal quantidadeDevolvidaAgora, BigDecimal valor) {
+        if (quantidadeDevolvidaAgora.compareTo(restante()) > 0) {
+            throw new IllegalStateException("Devolução acima do vendido no item " + sku);
+        }
+        this.quantidadeDevolvida = quantidadeDevolvida.add(quantidadeDevolvidaAgora);
+        this.valorDevolvido = valorDevolvido.add(valor);
+    }
+
     public boolean precoAlterado() {
         return precoUnitario.compareTo(precoTabela) != 0;
     }
@@ -109,4 +133,6 @@ public class ItemVenda {
     public BigDecimal getSubtotal() { return subtotal; }
     public BigDecimal getDesconto() { return desconto; }
     public BigDecimal getTotal() { return total; }
+    public BigDecimal getQuantidadeDevolvida() { return quantidadeDevolvida; }
+    public BigDecimal getValorDevolvido() { return valorDevolvido; }
 }
