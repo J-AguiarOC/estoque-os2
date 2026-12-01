@@ -72,10 +72,43 @@ Testes: 139, sem falhas (eram 102).
 - **CAIXA e relatórios de vendas**: por enquanto o CAIXA vê só o próprio fechamento, em `GET /api/caixas/{id}`. `/api/relatorios/vendas/**` fica para ADMIN e VENDAS. Liberar ao CAIXA só quando o filtro por operador existir (etapa 6).
 - Rotas `/api/vendas/**` já protegidas por perfil, antes de existirem, para a 4C nascer com a barreira.
 
+### Pendências do caixa
+- ~~4C: venda exige caixa aberto e trava o caixa; preencher `vendasPorForma`~~ (feito na 4C, abaixo).
+
+### 4C. Venda atômica (concluído em 2026-12-01)
+
+| Commit | O que mudou |
+|--------|-------------|
+| `717fd24` | Migração `V6__vendas.sql`: `vendas`, `itens_venda`, `pagamentos`, `sequencias`. Em `movimentacoes_estoque`, a origem `VENDA` e a coluna `venda_id`. Entidades `Venda`, `ItemVenda`, `Pagamento`. `EstoqueService.aplicar` passa a receber a referência do documento (OS ou venda). |
+| `d6d038a` | `VendaService`, `POST /api/vendas` e `GET /api/vendas/{id}`; o fechamento do caixa passa a somar as vendas por forma de pagamento. |
+
+Regras e testes (`VendaTest`, `VendaIntegrationTest`):
+- **Tudo ou nada.** A venda exige o caixa aberto do operador (sem ele, 422). Trava o caixa, depois os produtos em ordem de id, antes de lê-los. Falta de estoque dá 422 listando todos os itens que faltam, sem baixar nada (cenário 2). A baixa é por `EstoqueService.aplicar` com origem `VENDA` e `venda_id`.
+- **Pagamento.** A soma cobre o total (senão, 422). O troco só sai do dinheiro: PIX e cartão não passam do total, e dinheiro desnecessário é recusado. Pagamento em dinheiro repetido na lista dá 400. Na tabela, `valor` é a parte aplicada à venda (o que o fechamento soma) e `valor_recebido` é o que o cliente entregou.
+- **Preço e desconto.** O preço padrão é o do cadastro; um preço diferente só passa do ADMIN (422 para os demais). O desconto vem em reais, por item e na venda. Acima do limite do perfil, só o ADMIN; a comparação é exata, e 10,00 sobre 100,00 passa. Preço manual e desconto acima do limite vão para a auditoria (`PRECO_MANUAL_VENDA`, `DESCONTO_ACIMA_LIMITE`).
+- **Número sequencial sem lacunas.** A linha de `sequencias` é atualizada por último, dentro da transação, e uma venda recusada não consome número (testado).
+- **Idempotência.** O cabeçalho `Idempotency-Key` é obrigatório. Mesma chave e mesmo conteúdo devolvem 200 com a mesma venda e `Idempotent-Replayed: true`, sem nova baixa (cenário 7). Mesma chave com outro conteúdo, ou de outro operador, dá 409. O hash normaliza os números (50 = 50.00).
+- **Concorrência.** 5 caixas vendendo o último item ao mesmo tempo: só uma venda conclui, o saldo fica 0 e o número é 1 (cenário 3). 4 cliques simultâneos com a mesma chave: uma venda só.
+  - Teste de mutação: sem a segunda checagem de reenvio (feita depois da trava do caixa), o teste do duplo clique falha. O UNIQUE da chave barra a duplicata, mas o cliente receberia 409 no lugar da venda.
+- **Fechamento do caixa.** O dinheiro esperado soma as vendas em dinheiro já sem o troco; as demais formas, a soma das vendas na forma. A sangria passa a contar as vendas em dinheiro.
+- **Consulta.** O CAIXA vê só as próprias vendas (as alheias dão 404); ADMIN e VENDAS veem todas.
+
+Testes: 168, sem falhas (eram 139). Os cenários de aceite 2, 3 e 7 do escopo estão cobertos. O cenário 1 está coberto sem o comprovante, que é da etapa 6.
+
+### Decisões (aprovadas em 2026-12-01; o cliente revisa depois)
+- **Quem autoriza o desconto acima do limite:** só o ADMIN logado fazendo a venda. A "senha do supervisor" no balcão fica para depois, se o cliente pedir.
+- **Limite:** `app.pdv.limite-desconto-percentual.caixa` e `.vendas`, 10% de cada por enquanto (escopo seção 10, em aberto). Perfil sem limite configurado não dá desconto (falha fechada). Na auditoria entra o desconto acima do maior dos limites.
+- **Numeração sem lacunas:** o último instante de cada venda, em todos os caixas, fica em fila no contador. Com poucos terminais isso é desprezível.
+- **Ordem das travas:** caixa → produtos (id) → contador. A OS trava só produtos e o fechamento só o caixa, então não há deadlock.
+- **Movimentação de estoque da venda:** grava o preço praticado do item (bruto, antes dos descontos). Os relatórios de vendas da etapa 6 devem ler das tabelas de venda o valor líquido.
+- **Snapshot:** a venda guarda SKU, nome, unidade, preço de tabela e preço praticado.
+
 ### Pendências
-- 4C: `POST /api/vendas` exige caixa aberto e trava o caixa; preencher `vendasPorForma`; limite de desconto e alteração de preço só ADMIN (AUDITORIA #13).
-- A V5 foi testada só no H2. Antes do deploy, rodar contra um PostgreSQL descartável.
-- Etapa 3: o código de barras ainda falta e entra como **V6**, a partir desta branch (a V5 já é do caixa).
+- 4D: cancelamento e devolução (só ADMIN, motivo obrigatório, ENTRADA ligada à venda, auditoria). O status `CANCELADA` já está no CHECK. Decidir se a venda cancelada sai do esperado do caixa (hoje o `vendasPorForma` soma só as `CONCLUIDA`) e como fica o dinheiro devolvido ao cliente.
+- Cliente na venda (opcional, escopo 4.2): a tabela `clientes` ainda não existe.
+- `GET /api/vendas` com filtros: etapa 6 (relatórios).
+- A V5 e a V6 foram testadas só no H2. Antes do deploy, rodar contra um PostgreSQL descartável.
+- Etapa 3: o código de barras ainda falta e entra como **V7**, a partir desta branch.
 
 ## Próximo passo
-Código de barras no produto (etapa 3, migração V6) ou a etapa 4C (venda atômica), a partir de `etapa4/caixa`.
+Etapa 4D (cancelamento e devolução) ou o código de barras (etapa 3, migração V7), a partir de `etapa4/caixa`.

@@ -57,6 +57,8 @@ Nos exemplos com `curl`, use `-u USUARIO` (o curl pede a senha). Em produção, 
 | POST | `/api/caixas/{id}/sangria` · `suprimento` | retirada / reforço (`{"valor":50,"motivo":"..."}`) |
 | POST | `/api/caixas/{id}/fechar` | conferência por forma de pagamento (`{"contagens":[{"forma":"DINHEIRO","valorContado":350}]}`) |
 | GET | `/api/caixas` (`?status=&operador=`) · `/api/caixas/{id}` · `/api/caixas/atual` | listar / detalhe / caixa aberto de quem está logado |
+| POST | `/api/vendas` (cabeçalho `Idempotency-Key` obrigatório) | finaliza a venda: itens e pagamentos juntos, tudo ou nada. 201 nova; 200 + `Idempotent-Replayed: true` no reenvio |
+| GET | `/api/vendas/{id}` | venda gravada (itens, pagamentos, troco), também para o comprovante |
 
 Exemplo rápido:
 ```bash
@@ -71,6 +73,10 @@ curl -u admin -X POST localhost:8080/api/ordens-servico -H 'Content-Type: applic
   -d '{"cliente":"João","valorMaoDeObra":80,"itens":[{"produtoId":1,"quantidade":2}]}'
 curl -u admin -X PATCH localhost:8080/api/ordens-servico/1/iniciar
 curl -u admin -X PATCH localhost:8080/api/ordens-servico/1/finalizar -H 'Content-Type: application/json' -d '{"solucao":"Troca realizada"}'
+# PDV: abrir o caixa e vender (pagamento misto; em dinheiro, informe o valor entregue e o troco é calculado)
+curl -u admin -X POST localhost:8080/api/caixas/abrir -H 'Content-Type: application/json' -d '{"fundoTroco":100}'
+curl -u admin -X POST localhost:8080/api/vendas -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"itens":[{"produtoId":1,"quantidade":1}],"pagamentos":[{"forma":"PIX","valor":200},{"forma":"DINHEIRO","valor":300}]}'
 ```
 
 ## Regras de negócio
@@ -82,7 +88,9 @@ curl -u admin -X PATCH localhost:8080/api/ordens-servico/1/finalizar -H 'Content
 - Preço omitido: movimentação usa custo (ENTRADA) ou venda (SAIDA); item de OS usa o preço de venda do produto.
 - **Quantidades decimais**: 3 casas (`NUMERIC(15,3)`). Unidade do produto: `UN` (padrão), `KG`, `G`, `M`, `L`; `UN` e `G` só aceitam inteiros (fração dá 422). Mais de 3 casas dá 400, nunca é arredondado. Valores (`preço × quantidade`) são arredondados a 2 casas. Ao atualizar o produto sem `unidade`, a atual é mantida; não é possível passar para `UN`/`G` com saldo fracionado.
 - Produto só pode ser inativado com estoque zero; produto inativo não entra em OS nem movimentações.
-- **Caixa**: um aberto por operador (também garantido no banco). Sangria e suprimento exigem motivo; a sangria não passa do dinheiro em caixa. O fechamento grava, para DINHEIRO, PIX, DEBITO e CREDITO, o esperado, o contado (forma não informada = 0) e a diferença (`contado - esperado`: positiva é sobra). Dinheiro esperado = fundo + suprimentos - sangrias + vendas em dinheiro. Caixa fechado não muda. O operador mexe só no próprio caixa; o ADMIN opera e fecha qualquer um; caixa alheio responde 404. Esperado e diferença só aparecem depois do fechamento (fechamento cego).
+- **Venda** (`POST /api/vendas`): exige o caixa aberto de quem vende. Trava o caixa e os produtos (ordem de id), confere o estoque de todos os itens (falta → 422 listando o que falta, nada baixado) e baixa com origem `VENDA` ligada à venda. Número sequencial sem lacunas (venda recusada não consome número). A soma dos pagamentos cobre o total; troco só sai do dinheiro (PIX e cartão não passam do total). Preço diferente do cadastro: só ADMIN. Desconto (por item e na venda, em reais) acima do limite do perfil (`app.pdv.limite-desconto-percentual`, padrão 10% do bruto): só ADMIN. Os dois casos vão para a auditoria. Preços, descontos, SKU e nome ficam gravados na venda.
+- **Idempotência**: o cliente gera uma `Idempotency-Key` (8 a 64 caracteres) por venda e reenvia a mesma em caso de dúvida. Mesma chave e mesmo conteúdo devolvem a venda já gravada, sem nova baixa; mesma chave com outro conteúdo, ou de outro operador, dá 409.
+- **Caixa**: um aberto por operador (também garantido no banco). Sangria e suprimento exigem motivo; a sangria não passa do dinheiro em caixa. O fechamento grava, para DINHEIRO, PIX, DEBITO e CREDITO, o esperado, o contado (forma não informada = 0) e a diferença (`contado - esperado`: positiva é sobra). Dinheiro esperado = fundo + suprimentos - sangrias + vendas em dinheiro (líquidas de troco); nas outras formas, a soma das vendas na forma. Caixa fechado não muda. O operador mexe só no próprio caixa; o ADMIN opera e fecha qualquer um; caixa alheio responde 404. Esperado e diferença só aparecem depois do fechamento (fechamento cego).
 
 ## Decisões técnicas
 
