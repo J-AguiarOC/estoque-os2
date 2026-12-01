@@ -34,6 +34,7 @@ public abstract class IntegrationTestBase {
 
     @BeforeEach
     protected void limparBanco() {
+        jdbc.execute("DELETE FROM auditoria");
         jdbc.execute("DELETE FROM movimentacoes_estoque");
         jdbc.execute("DELETE FROM itens_ordem_servico");
         jdbc.execute("DELETE FROM ordens_servico");

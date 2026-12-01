@@ -48,6 +48,7 @@ public class SecurityConfig {
                 .requestMatchers("/h2-console/**").hasRole("ADMIN")
                 // usuários
                 .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
+                .requestMatchers("/api/auditoria/**").hasRole("ADMIN")
                 // relatórios
                 .requestMatchers(HttpMethod.GET, "/api/relatorios/baixo-estoque")
                     .hasAnyRole("ADMIN", "ESTOQUE", "VENDAS")

@@ -5,6 +5,7 @@ import com.estoque.dto.ProdutoResponse;
 import com.estoque.exception.BusinessException;
 import com.estoque.exception.ConflictException;
 import com.estoque.exception.NotFoundException;
+import com.estoque.model.AcaoAuditada;
 import com.estoque.model.Produto;
 import com.estoque.repository.ProdutoRepository;
 import org.springframework.data.domain.Page;
@@ -12,13 +13,17 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+
 @Service
 public class ProdutoService {
 
     private final ProdutoRepository produtos;
+    private final AuditoriaService auditoria;
 
-    public ProdutoService(ProdutoRepository produtos) {
+    public ProdutoService(ProdutoRepository produtos, AuditoriaService auditoria) {
         this.produtos = produtos;
+        this.auditoria = auditoria;
     }
 
     @Transactional
@@ -39,8 +44,19 @@ public class ProdutoService {
         if (produtos.existsBySkuAndIdNot(sku, id)) {
             throw new ConflictException("Já existe um produto com o SKU " + sku);
         }
+        BigDecimal custoAnterior = p.getPrecoCusto();
+        BigDecimal vendaAnterior = p.getPrecoVenda();
         p.atualizar(sku, req.nome(), req.descricao(), req.precoCusto(), req.precoVenda(), minimo(req));
+        auditarPreco(p, "precoCusto", custoAnterior, p.getPrecoCusto());
+        auditarPreco(p, "precoVenda", vendaAnterior, p.getPrecoVenda());
         return ProdutoResponse.from(p); // dirty checking grava no commit
+    }
+
+    private void auditarPreco(Produto p, String campo, BigDecimal anterior, BigDecimal novo) {
+        if (anterior.compareTo(novo) != 0) {
+            auditoria.registrar(AcaoAuditada.ALTERACAO_PRECO_PRODUTO, "PRODUTO", p.getId(), campo,
+                    anterior, novo, "Produto " + p.getSku());
+        }
     }
 
     @Transactional(readOnly = true)

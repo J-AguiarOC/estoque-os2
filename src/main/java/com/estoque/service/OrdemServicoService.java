@@ -6,6 +6,7 @@ import com.estoque.dto.OrdemServicoResponse;
 import com.estoque.dto.OrdemServicoResumo;
 import com.estoque.exception.BusinessException;
 import com.estoque.exception.NotFoundException;
+import com.estoque.model.AcaoAuditada;
 import com.estoque.model.ItemOrdemServico;
 import com.estoque.model.OrdemServico;
 import com.estoque.model.OrdemServico.NovoItem;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,27 +32,36 @@ import java.util.stream.Collectors;
 @Service
 public class OrdemServicoService {
 
+    private static final String ENTIDADE = "ORDEM_SERVICO";
+
     private final OrdemServicoRepository ordens;
     private final ProdutoRepository produtos;
     private final EstoqueService estoque;
+    private final AuditoriaService auditoria;
 
-    public OrdemServicoService(OrdemServicoRepository ordens, ProdutoRepository produtos, EstoqueService estoque) {
+    public OrdemServicoService(OrdemServicoRepository ordens, ProdutoRepository produtos, EstoqueService estoque,
+                               AuditoriaService auditoria) {
         this.ordens = ordens;
         this.produtos = produtos;
         this.estoque = estoque;
+        this.auditoria = auditoria;
     }
 
     @Transactional
     public OrdemServicoResponse criar(OrdemServicoRequest req) {
-        OrdemServico os = OrdemServico.abrir(req.cliente(), req.descricaoProblema(),
-                req.valorMaoDeObra(), resolverItens(req.itens()));
-        return OrdemServicoResponse.from(ordens.save(os));
+        OrdemServico os = ordens.save(OrdemServico.abrir(req.cliente(), req.descricaoProblema(),
+                req.valorMaoDeObra(), resolverItens(req.itens())));
+        auditarPrecosManuais(os, Map.of());
+        return OrdemServicoResponse.from(os);
     }
 
     @Transactional
     public OrdemServicoResponse atualizar(Long id, OrdemServicoRequest req) {
         OrdemServico os = obterDetalhe(id);
+        Map<Long, BigDecimal> precosAnteriores = os.getItens().stream()
+                .collect(Collectors.toMap(i -> i.getProduto().getId(), ItemOrdemServico::getPrecoUnitario));
         os.atualizar(req.cliente(), req.descricaoProblema(), req.valorMaoDeObra(), resolverItens(req.itens()));
+        auditarPrecosManuais(os, precosAnteriores);
         return OrdemServicoResponse.from(os);
     }
 
@@ -83,7 +94,10 @@ public class OrdemServicoService {
     @Transactional
     public OrdemServicoResponse cancelar(Long id) {
         OrdemServico os = obterDetalhe(id);
+        StatusOrdemServico anterior = os.getStatus();
         os.cancelar();
+        auditoria.registrar(AcaoAuditada.CANCELAMENTO_OS, ENTIDADE, id, "status", anterior, os.getStatus(),
+                "OS #%d - %s".formatted(id, os.getCliente()));
         return OrdemServicoResponse.from(os);
     }
 
@@ -121,6 +135,25 @@ public class OrdemServicoService {
                     "Baixa automática - OS #" + id);
         }
         return OrdemServicoResponse.from(os);
+    }
+
+    /**
+     * Registra itens com preço diferente do preço de venda do cadastro, mas só quando o preço é novo
+     * para aquele item (reenviar a OS sem mudar nada não gera registro).
+     */
+    private void auditarPrecosManuais(OrdemServico os, Map<Long, BigDecimal> precosAnteriores) {
+        for (ItemOrdemServico item : os.getItens()) {
+            Produto p = item.getProduto();
+            BigDecimal preco = item.getPrecoUnitario();
+            BigDecimal anterior = precosAnteriores.get(p.getId());
+            boolean manual = preco.compareTo(p.getPrecoVenda()) != 0;
+            boolean mudou = anterior == null || preco.compareTo(anterior) != 0;
+            if (manual && mudou) {
+                auditoria.registrar(AcaoAuditada.PRECO_MANUAL_ITEM_OS, ENTIDADE, os.getId(), "precoUnitario",
+                        anterior != null ? anterior : p.getPrecoVenda(), preco,
+                        "Produto %s (preço de venda %s)".formatted(p.getSku(), p.getPrecoVenda().toPlainString()));
+            }
+        }
     }
 
     private OrdemServico obterDetalhe(Long id) {
