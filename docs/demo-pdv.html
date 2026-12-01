@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Gerado a partir do roteiro de demonstração; dados de scripts/dados-demo.sh. Abra no navegador e imprima as etiquetas em 100%. -->
+</head>
+<body>
+<title>Demonstração do PDV</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: roteiro para apresentar o PDV ao cliente e testar no balcão
+   IDEA folha de etiquetas de gôndola de uma loja de fixadores, com faixa amarela de sinalização
+   PICTURE as 6 etiquetas reais (5 com EAN-13 legível pelo leitor) logo no primeiro olhar
+   COLOUR branco, grafite #1d2126, amarelo de segurança #ffc400; verde e vermelho só nos resultados
+   TYPE Barlow Condensed (placas e preços) + Barlow (texto)
+   LAYOUT título e resumo em faixa grafite; etiquetas 3x2 logo abaixo; cenas em coluna única com o "confira" ao lado */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#1d2126,#eceef1);--muted:light-dark(#5a626d,#a3abb6);--line:light-dark(#dfe2e6,#2c3137);--panel:light-dark(#f4f5f7,#1a1d21);--band:#1d2126;--band-ink:#f2f3f5;--yellow:#ffc400;--ok:light-dark(#067647,#4ade80);--ok-bg:light-dark(#ecfdf3,#0f2a1b);--err:light-dark(#b42318,#f87171);--err-bg:light-dark(#fef3f2,#2c1513)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(38px,6vw,56px)}
+h2{font-size:clamp(28px,3.6vw,38px);margin-bottom:14px}
+h3{font-size:24px}
+p{margin:0 0 10px}
+code,kbd{font-family:Consolas,ui-monospace,monospace;font-size:14px}
+kbd{display:inline-block;padding:1px 6px;border:1px solid currentColor;border-bottom-width:2px;border-radius:4px;line-height:1.3;white-space:nowrap}
+pre{margin:0;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow-x:auto}
+.topo{background:var(--band);color:var(--band-ink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,48px));border-bottom:8px solid var(--yellow)}
+.topo .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+.topo p{color:#c9ced5;font-size:18px;max-width:60ch;margin-top:12px}
+.fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(7em,1fr));gap:12px}
+.fato strong{display:block;font:700 40px/1 "Barlow Condensed",sans-serif;color:var(--yellow)}
+.fato span{font-size:14px;color:#c9ced5}
+.etiquetas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:8px}
+.etiqueta{position:relative;background:#fff;color:#111;border:1px solid #c9ccd1;border-left:12px solid var(--yellow);border-radius:4px;padding:12px 14px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;break-inside:avoid;box-shadow:0 1px 0 #c9ccd1}
+.etiqueta .nome{grid-column:1/-1;font-weight:600;font-size:16px;line-height:1.25}
+.etiqueta .sku{font:600 14px Consolas,ui-monospace,monospace;color:#444;align-self:end}
+.etiqueta .preco{font:700 38px/1 "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.etiqueta .preco small{font-size:18px;font-weight:600}
+.etiqueta .cod{grid-column:1/-1;margin-top:6px;min-height:84px;display:flex;align-items:center}
+.etiqueta svg.ean{width:100%;max-width:250px;height:auto;display:block}
+.etiqueta .semcod{font-size:15px;color:#444;border:1px dashed #9aa0a8;border-radius:4px;padding:10px;width:100%}
+.etiqueta .est{grid-column:1/-1;font-size:13px;color:#555}
+.legenda{color:var(--muted);font-size:14px;margin-top:12px}
+.prep{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}
+.passo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start}
+.passo b.n{grid-row:span 2;width:34px;height:34px;border-radius:50%;background:var(--band);color:var(--yellow);display:grid;place-items:center;font:700 20px "Barlow Condensed",sans-serif}
+.passo h3{font-size:22px;align-self:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cinza{background:var(--panel)}
+.cena{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px 28px;padding:22px 0;border-top:1px solid var(--line)}
+.cena header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.cena header .num{font:700 20px "Barlow Condensed",sans-serif;background:var(--yellow);color:#1d2126;border-radius:4px;padding:2px 10px}
+.tag{font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.feito{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer}
+.feito input{width:20px;height:20px;accent-color:var(--ok)}
+.cena.ok{opacity:.62}
+.cena ol{margin:0;padding-left:22px}
+.cena li{margin-bottom:6px}
+.confira{background:var(--ok-bg);border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:6px;padding:12px 14px}
+.confira.recusa{background:var(--err-bg);border-color:color-mix(in srgb,var(--err) 45%,transparent)}
+.confira h4{margin:0 0 6px;font:700 17px Barlow,sans-serif;color:var(--ok)}
+.confira.recusa h4{color:var(--err)}
+.confira ul{margin:0;padding-left:20px}
+.confira li{margin-bottom:4px}
+.valor{font-weight:700;white-space:nowrap}
+.nota{color:var(--muted);font-size:14px;margin-top:6px}
+.duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 40px}
+.acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+button{font:600 15px Barlow,sans-serif;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;min-height:40px}
+button:hover{border-color:var(--ink)}
+footer{color:var(--muted);font-size:14px}
+@media(max-width:900px){.topo .wrap,.prep,.duas{grid-template-columns:minmax(0,1fr)}.etiquetas{grid-template-columns:repeat(2,minmax(0,1fr))}.cena{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.etiquetas{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 5px}.feito{margin-left:0}}
+@media print{:root{color-scheme:light}body{font-size:12pt}.topo{background:#fff;color:#000;border-bottom-width:4px}.topo p,.fato span{color:#333}.fato strong{color:#000}.feito,.acoes{display:none}.cena{break-inside:avoid;opacity:1}.etiquetas{grid-template-columns:repeat(3,1fr);gap:6mm}.etiqueta svg.ean{width:42mm;max-width:none}.band{padding:10mm 0}}
+</style>
+
+<section class="band topo">
+  <div class="wrap">
+    <div>
+      <h1>Demonstração do PDV</h1>
+      <p>Roteiro para testar e apresentar a tela de venda com dados prontos: etiquetas com código de barras para o leitor, o que fazer em cada cena e os valores que devem aparecer. Todos os valores foram conferidos contra a API.</p>
+    </div>
+    <div class="fatos">
+      <div class="fato"><strong>6</strong><span>produtos, 5 com código</span></div>
+      <div class="fato"><strong>10</strong><span>cenas, cerca de 20 min</span></div>
+      <div class="fato"><strong>6 de 7</strong><span>cenários de aceite na tela ou no Swagger</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="etiquetas">
+  <div class="wrap">
+    <h2>Etiquetas para o leitor</h2>
+    <div class="etiquetas">
+      <article class="etiqueta">
+        <div class="nome">Parafuso sextavado 1/4 x 2 pol</div>
+        <div class="sku">PAR-14</div>
+        <div class="preco"><small>R$</small> 0,85</div>
+        <div class="cod"><svg class="ean" viewBox="0 0 113 61" role="img" aria-label="Código de barras 2000000000015 de PAR-14" shape-rendering="crispEdges"><rect width="113" height="61" fill="#fff"/><g fill="#000"><rect x="11" y="0" width="1" height="55"/><rect x="13" y="0" width="1" height="55"/><rect x="17" y="0" width="2" height="50"/><rect x="20" y="0" width="1" height="50"/><rect x="24" y="0" width="2" height="50"/><rect x="27" y="0" width="1" height="50"/><rect x="29" y="0" width="1" height="50"/><rect x="32" y="0" width="3" height="50"/><rect x="36" y="0" width="1" height="50"/><rect x="39" y="0" width="3" height="50"/><rect x="45" y="0" width="2" height="50"/><rect x="48" y="0" width="1" height="50"/><rect x="50" y="0" width="1" height="50"/><rect x="53" y="0" width="3" height="50"/><rect x="57" y="0" width="1" height="55"/><rect x="59" y="0" width="1" height="55"/><rect x="61" y="0" width="3" height="50"/><rect x="66" y="0" width="1" height="50"/><rect x="68" y="0" width="3" height="50"/><rect x="73" y="0" width="1" height="50"/><rect x="75" y="0" width="3" height="50"/><rect x="80" y="0" width="1" height="50"/><rect x="82" y="0" width="3" height="50"/><rect x="87" y="0" width="1" height="50"/><rect x="89" y="0" width="2" height="50"/><rect x="93" y="0" width="2" height="50"/><rect x="96" y="0" width="1" height="50"/><rect x="99" y="0" width="3" height="50"/><rect x="103" y="0" width="1" height="55"/><rect x="105" y="0" width="1" height="55"/></g><g class="ean-dig" fill="#000" font-family="Consolas,ui-monospace,monospace" font-size="8.5"><text x="6" y="59" text-anchor="middle">2</text><text x="17.5" y="59" text-anchor="middle">0</text><text x="24.5" y="59" text-anchor="middle">0</text><text x="31.5" y="59" text-anchor="middle">0</text><text x="38.5" y="59" text-anchor="middle">0</text><text x="45.5" y="59" text-anchor="middle">0</text><text x="52.5" y="59" text-anchor="middle">0</text><text x="64.5" y="59" text-anchor="middle">0</text><text x="71.5" y="59" text-anchor="middle">0</text><text x="78.5" y="59" text-anchor="middle">0</text><text x="85.5" y="59" text-anchor="middle">0</text><text x="92.5" y="59" text-anchor="middle">1</text><text x="99.5" y="59" text-anchor="middle">5</text></g></svg></div>
+        <div class="est">Estoque inicial 200 UN</div>
+      </article>
+      <article class="etiqueta">
+        <div class="nome">Bucha de nylon 6 mm</div>
+        <div class="sku">BUC-06</div>
+        <div class="preco"><small>R$</small> 0,15</div>
+        <div class="cod"><svg class="ean" viewBox="0 0 113 61" role="img" aria-label="Código de barras 2000000000022 de BUC-06" shape-rendering="crispEdges"><rect width="113" height="61" fill="#fff"/><g fill="#000"><rect x="11" y="0" width="1" height="55"/><rect x="13" y="0" width="1" height="55"/><rect x="17" y="0" width="2" height="50"/><rect x="20" y="0" width="1" height="50"/><rect x="24" y="0" width="2" height="50"/><rect x="27" y="0" width="1" height="50"/><rect x="29" y="0" width="1" height="50"/><rect x="32" y="0" width="3" height="50"/><rect x="36" y="0" width="1" height="50"/><rect x="39" y="0" width="3" height="50"/><rect x="45" y="0" width="2" height="50"/><rect x="48" y="0" width="1" height="50"/><rect x="50" y="0" width="1" height="50"/><rect x="53" y="0" width="3" height="50"/><rect x="57" y="0" width="1" height="55"/><rect x="59" y="0" width="1" height="55"/><rect x="61" y="0" width="3" height="50"/><rect x="66" y="0" width="1" height="50"/><rect x="68" y="0" width="3" height="50"/><rect x="73" y="0" width="1" height="50"/><rect x="75" y="0" width="3" height="50"/><rect x="80" y="0" width="1" height="50"/><rect x="82" y="0" width="3" height="50"/><rect x="87" y="0" width="1" height="50"/><rect x="89" y="0" width="2" height="50"/><rect x="92" y="0" width="2" height="50"/><rect x="96" y="0" width="2" height="50"/><rect x="99" y="0" width="2" height="50"/><rect x="103" y="0" width="1" height="55"/><rect x="105" y="0" width="1" height="55"/></g><g class="ean-dig" fill="#000" font-family="Consolas,ui-monospace,monospace" font-size="8.5"><text x="6" y="59" text-anchor="middle">2</text><text x="17.5" y="59" text-anchor="middle">0</text><text x="24.5" y="59" text-anchor="middle">0</text><text x="31.5" y="59" text-anchor="middle">0</text><text x="38.5" y="59" text-anchor="middle">0</text><text x="45.5" y="59" text-anchor="middle">0</text><text x="52.5" y="59" text-anchor="middle">0</text><text x="64.5" y="59" text-anchor="middle">0</text><text x="71.5" y="59" text-anchor="middle">0</text><text x="78.5" y="59" text-anchor="middle">0</text><text x="85.5" y="59" text-anchor="middle">0</text><text x="92.5" y="59" text-anchor="middle">2</text><text x="99.5" y="59" text-anchor="middle">2</text></g></svg></div>
+        <div class="est">Estoque inicial 500 UN</div>
+      </article>
+      <article class="etiqueta">
+        <div class="nome">Fio flexível 2,5 mm (metro)</div>
+        <div class="sku">FIO-25</div>
+        <div class="preco"><small>R$</small> 4,99<small> /m</small></div>
+        <div class="cod"><svg class="ean" viewBox="0 0 113 61" role="img" aria-label="Código de barras 2000000000039 de FIO-25" shape-rendering="crispEdges"><rect width="113" height="61" fill="#fff"/><g fill="#000"><rect x="11" y="0" width="1" height="55"/><rect x="13" y="0" width="1" height="55"/><rect x="17" y="0" width="2" height="50"/><rect x="20" y="0" width="1" height="50"/><rect x="24" y="0" width="2" height="50"/><rect x="27" y="0" width="1" height="50"/><rect x="29" y="0" width="1" height="50"/><rect x="32" y="0" width="3" height="50"/><rect x="36" y="0" width="1" height="50"/><rect x="39" y="0" width="3" height="50"/><rect x="45" y="0" width="2" height="50"/><rect x="48" y="0" width="1" height="50"/><rect x="50" y="0" width="1" height="50"/><rect x="53" y="0" width="3" height="50"/><rect x="57" y="0" width="1" height="55"/><rect x="59" y="0" width="1" height="55"/><rect x="61" y="0" width="3" height="50"/><rect x="66" y="0" width="1" height="50"/><rect x="68" y="0" width="3" height="50"/><rect x="73" y="0" width="1" height="50"/><rect x="75" y="0" width="3" height="50"/><rect x="80" y="0" width="1" height="50"/><rect x="82" y="0" width="3" height="50"/><rect x="87" y="0" width="1" height="50"/><rect x="89" y="0" width="1" height="50"/><rect x="94" y="0" width="1" height="50"/><rect x="96" y="0" width="3" height="50"/><rect x="100" y="0" width="1" height="50"/><rect x="103" y="0" width="1" height="55"/><rect x="105" y="0" width="1" height="55"/></g><g class="ean-dig" fill="#000" font-family="Consolas,ui-monospace,monospace" font-size="8.5"><text x="6" y="59" text-anchor="middle">2</text><text x="17.5" y="59" text-anchor="middle">0</text><text x="24.5" y="59" text-anchor="middle">0</text><text x="31.5" y="59" text-anchor="middle">0</text><text x="38.5" y="59" text-anchor="middle">0</text><text x="45.5" y="59" text-anchor="middle">0</text><text x="52.5" y="59" text-anchor="middle">0</text><text x="64.5" y="59" text-anchor="middle">0</text><text x="71.5" y="59" text-anchor="middle">0</text><text x="78.5" y="59" text-anchor="middle">0</text><text x="85.5" y="59" text-anchor="middle">0</text><text x="92.5" y="59" text-anchor="middle">3</text><text x="99.5" y="59" text-anchor="middle">9</text></g></svg></div>
+        <div class="est">Estoque inicial 100 M</div>
+      </article>
+      <article class="etiqueta">
+        <div class="nome">Prego 18x27 com cabeça (kg)</div>
+        <div class="sku">PRG-18</div>
+        <div class="preco"><small>R$</small> 22,90<small> /kg</small></div>
+        <div class="cod"><svg class="ean" viewBox="0 0 113 61" role="img" aria-label="Código de barras 2000000000046 de PRG-18" shape-rendering="crispEdges"><rect width="113" height="61" fill="#fff"/><g fill="#000"><rect x="11" y="0" width="1" height="55"/><rect x="13" y="0" width="1" height="55"/><rect x="17" y="0" width="2" height="50"/><rect x="20" y="0" width="1" height="50"/><rect x="24" y="0" width="2" height="50"/><rect x="27" y="0" width="1" height="50"/><rect x="29" y="0" width="1" height="50"/><rect x="32" y="0" width="3" height="50"/><rect x="36" y="0" width="1" height="50"/><rect x="39" y="0" width="3" height="50"/><rect x="45" y="0" width="2" height="50"/><rect x="48" y="0" width="1" height="50"/><rect x="50" y="0" width="1" height="50"/><rect x="53" y="0" width="3" height="50"/><rect x="57" y="0" width="1" height="55"/><rect x="59" y="0" width="1" height="55"/><rect x="61" y="0" width="3" height="50"/><rect x="66" y="0" width="1" height="50"/><rect x="68" y="0" width="3" height="50"/><rect x="73" y="0" width="1" height="50"/><rect x="75" y="0" width="3" height="50"/><rect x="80" y="0" width="1" height="50"/><rect x="82" y="0" width="3" height="50"/><rect x="87" y="0" width="1" height="50"/><rect x="89" y="0" width="1" height="50"/><rect x="91" y="0" width="3" height="50"/><rect x="96" y="0" width="1" height="50"/><rect x="98" y="0" width="1" height="50"/><rect x="103" y="0" width="1" height="55"/><rect x="105" y="0" width="1" height="55"/></g><g class="ean-dig" fill="#000" font-family="Consolas,ui-monospace,monospace" font-size="8.5"><text x="6" y="59" text-anchor="middle">2</text><text x="17.5" y="59" text-anchor="middle">0</text><text x="24.5" y="59" text-anchor="middle">0</text><text x="31.5" y="59" text-anchor="middle">0</text><text x="38.5" y="59" text-anchor="middle">0</text><text x="45.5" y="59" text-anchor="middle">0</text><text x="52.5" y="59" text-anchor="middle">0</text><text x="64.5" y="59" text-anchor="middle">0</text><text x="71.5" y="59" text-anchor="middle">0</text><text x="78.5" y="59" text-anchor="middle">0</text><text x="85.5" y="59" text-anchor="middle">0</text><text x="92.5" y="59" text-anchor="middle">4</text><text x="99.5" y="59" text-anchor="middle">6</text></g></svg></div>
+        <div class="est">Estoque inicial 15 KG</div>
+      </article>
+      <article class="etiqueta">
+        <div class="nome">Fita veda-rosca 18 mm x 10 m</div>
+        <div class="sku">FIT-18</div>
+        <div class="preco"><small>R$</small> 6,50</div>
+        <div class="cod"><svg class="ean" viewBox="0 0 113 61" role="img" aria-label="Código de barras 2000000000053 de FIT-18" shape-rendering="crispEdges"><rect width="113" height="61" fill="#fff"/><g fill="#000"><rect x="11" y="0" width="1" height="55"/><rect x="13" y="0" width="1" height="55"/><rect x="17" y="0" width="2" height="50"/><rect x="20" y="0" width="1" height="50"/><rect x="24" y="0" width="2" height="50"/><rect x="27" y="0" width="1" height="50"/><rect x="29" y="0" width="1" height="50"/><rect x="32" y="0" width="3" height="50"/><rect x="36" y="0" width="1" height="50"/><rect x="39" y="0" width="3" height="50"/><rect x="45" y="0" width="2" height="50"/><rect x="48" y="0" width="1" height="50"/><rect x="50" y="0" width="1" height="50"/><rect x="53" y="0" width="3" height="50"/><rect x="57" y="0" width="1" height="55"/><rect x="59" y="0" width="1" height="55"/><rect x="61" y="0" width="3" height="50"/><rect x="66" y="0" width="1" height="50"/><rect x="68" y="0" width="3" height="50"/><rect x="73" y="0" width="1" height="50"/><rect x="75" y="0" width="3" height="50"/><rect x="80" y="0" width="1" height="50"/><rect x="82" y="0" width="3" height="50"/><rect x="87" y="0" width="1" height="50"/><rect x="89" y="0" width="1" height="50"/><rect x="92" y="0" width="3" height="50"/><rect x="96" y="0" width="1" height="50"/><rect x="101" y="0" width="1" height="50"/><rect x="103" y="0" width="1" height="55"/><rect x="105" y="0" width="1" height="55"/></g><g class="ean-dig" fill="#000" font-family="Consolas,ui-monospace,monospace" font-size="8.5"><text x="6" y="59" text-anchor="middle">2</text><text x="17.5" y="59" text-anchor="middle">0</text><text x="24.5" y="59" text-anchor="middle">0</text><text x="31.5" y="59" text-anchor="middle">0</text><text x="38.5" y="59" text-anchor="middle">0</text><text x="45.5" y="59" text-anchor="middle">0</text><text x="52.5" y="59" text-anchor="middle">0</text><text x="64.5" y="59" text-anchor="middle">0</text><text x="71.5" y="59" text-anchor="middle">0</text><text x="78.5" y="59" text-anchor="middle">0</text><text x="85.5" y="59" text-anchor="middle">0</text><text x="92.5" y="59" text-anchor="middle">5</text><text x="99.5" y="59" text-anchor="middle">3</text></g></svg></div>
+        <div class="est">Estoque inicial 3 UN (pouco, de propósito)</div>
+      </article>
+      <article class="etiqueta">
+        <div class="nome">Parafuso sextavado 3/8 x 3 pol</div>
+        <div class="sku">PAR-38</div>
+        <div class="preco"><small>R$</small> 1,90</div>
+        <div class="cod"><div class="semcod">Sem código de barras: digite o SKU <b>PAR-38</b> ou parte do nome.</div></div>
+        <div class="est">Estoque inicial 100 UN</div>
+      </article>
+    </div>
+    <p class="legenda">Códigos EAN-13 de uso interno (prefixo 2, reservado pelo GS1 para a própria loja; não coincidem com produto real). Leitor de imagem (CCD ou 2D) lê da tela; leitor a laser precisa da etiqueta impressa: abra <code>docs/demo-pdv.html</code> no navegador e imprima em 100%. Sem leitor, digite os números e tecle <kbd>Enter</kbd>.</p>
+  </div>
+</section>
+
+<section class="band cinza" id="preparacao">
+  <div class="wrap">
+    <h2>Antes de começar</h2>
+    <div class="prep">
+      <div class="passo"><b class="n">1</b><h3>Backend do zero</h3>
+        <div><p>Os dados de dev ficam em memória: reiniciar zera tudo e a primeira venda volta a ser a nº 1, como no roteiro.</p><pre>mvn spring-boot:run</pre></div></div>
+      <div class="passo"><b class="n">2</b><h3>Dados de demonstração</h3>
+        <div><p>Em outro terminal (Git Bash). Cria os 6 produtos com estoque e o operador <code>caixa1</code>; rodar de novo não duplica.</p><pre>bash scripts/dados-demo.sh</pre></div></div>
+      <div class="passo"><b class="n">3</b><h3>Interface</h3>
+        <div><p>Abra <code>http://localhost:5173</code>. Para as cenas 9 e 10, deixe o Swagger aberto em <code>http://localhost:8080/swagger-ui.html</code> (Authorize com o admin).</p><pre>cd frontend
+npm run dev</pre></div></div>
+      <div class="passo"><b class="n">4</b><h3>Usuários</h3>
+        <div class="scroll"><table>
+          <thead><tr><th>Login</th><th>Senha</th><th>Perfil</th></tr></thead>
+          <tbody>
+            <tr><td><code>caixa1</code></td><td><code>Balcao2026x</code></td><td>CAIXA: vende e cuida do próprio caixa; desconto até 10%</td></tr>
+            <tr><td><code>admin</code></td><td><code>admin123</code></td><td>ADMIN: tudo, inclusive preço, desconto acima do limite e cancelamento</td></tr>
+          </tbody>
+        </table></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="roteiro">
+  <div class="wrap">
+    <h2>Roteiro</h2>
+    <p class="nota">Faça as cenas na ordem: os números de venda e os totais do fechamento dependem dela. Mudou a venda depois de lançar pagamento? O pagamento recomeça.</p>
+    <div class="acoes"><button type="button" id="zerar">Desmarcar todas as cenas</button><span class="nota" id="progresso"></span></div>
+    <article class="cena" id="cena-1">
+      <header><span class="num">Cena 1</span><h3>Entrar e abrir o caixa</h3><span class="tag">base para as próximas</span>
+        <label class="feito"><input type="checkbox" value="1"> feito</label></header>
+      <div><ol><li>Entre como <code>caixa1</code> / <code>Balcao2026x</code>.</li><li>A tela de venda pede o fundo de troco: digite <span class="valor">100,00</span> e clique em Abrir caixa.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Aparece “Caixa nº 1 · aberto em …” com o nome do operador.</li><li>O cursor já está no campo de código; o menu tem só Venda, Caixa e Vendas.</li></ul></div>
+    </article>
+    <article class="cena" id="cena-2">
+      <header><span class="num">Cena 2</span><h3>Venda com 3 itens e pagamento misto</h3><span class="tag">cenário 1</span>
+        <label class="feito"><input type="checkbox" value="2"> feito</label></header>
+      <div><ol><li>Leia a etiqueta PAR-14 duas vezes: a mesma linha passa a 2 UN.</li><li><kbd>F3</kbd>, digite 10, <kbd>Enter</kbd>.</li><li>Digite <kbd>10*</kbd> e leia BUC-06.</li><li>Digite <kbd>2,5*</kbd> e leia FIO-25 (vendido por metro).</li><li><kbd>F4</kbd>, tecle <kbd>3</kbd> (Débito), troque o valor por 10,00 e <kbd>Enter</kbd>.</li><li>Tecle <kbd>1</kbd> (Dinheiro), digite 20,00, <kbd>Enter</kbd>. <kbd>Enter</kbd> de novo finaliza.</li><li>No aviso verde, <kbd>Enter</kbd> abre a impressão do comprovante.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Subtotal <span class="valor">R$ 22,48</span>: 8,50 + 1,50 + 12,48 (2,5 × 4,99 = 12,475, arredondado para cima).</li><li>Pago <span class="valor">R$ 30,00</span>, falta 0, troco <span class="valor">R$ 7,52</span>.</li><li>“Venda nº 1 concluída · Troco R$ 7,52”.</li><li>Comprovante de 80 mm com itens, formas de pagamento, troco e “Este comprovante não possui valor fiscal.”</li></ul></div>
+    </article>
+    <article class="cena" id="cena-3">
+      <header><span class="num">Cena 3</span><h3>Busca, cancelar item e duplo Enter</h3><span class="tag">cenário 7</span>
+        <label class="feito"><input type="checkbox" value="3"> feito</label></header>
+      <div><ol><li>Digite parafuso e <kbd>Enter</kbd>: abre a lista com PAR-14 e PAR-38. <kbd>↓</kbd> e <kbd>Enter</kbd> incluem o PAR-38.</li><li>Digite PAR-14 e <kbd>Enter</kbd>: entra direto (SKU exato).</li><li><kbd>Esc</kbd> remove o item selecionado (PAR-14). <kbd>Ctrl</kbd>+<kbd>Z</kbd> devolve.</li><li><kbd>↑</kbd> seleciona o PAR-38: <kbd>F3</kbd>, 4, <kbd>Enter</kbd>. <kbd>↓</kbd> seleciona o PAR-14: <kbd>F3</kbd>, 6, <kbd>Enter</kbd>.</li><li><kbd>F4</kbd>, <kbd>4</kbd> (Crédito), <kbd>Enter</kbd> (o valor já vem com o total) e tecle <kbd>Enter</kbd> várias vezes, rápido.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Total <span class="valor">R$ 12,70</span> (4 × 1,90 + 6 × 0,85).</li><li>Uma venda só: <span class="valor">“Venda nº 2”</span>. A próxima será a nº 3.</li></ul></div>
+    </article>
+    <article class="cena" id="cena-4">
+      <header><span class="num">Cena 4</span><h3>Estoque insuficiente</h3><span class="tag">cenário 2</span>
+        <label class="feito"><input type="checkbox" value="4"> feito</label></header>
+      <div><ol><li>Digite <kbd>5*</kbd> e leia FIT-18 (o estoque tem 3).</li><li><kbd>F4</kbd>, <kbd>2</kbd> (PIX), <kbd>Enter</kbd>, <kbd>Enter</kbd>.</li><li>Na faixa vermelha, clique em “Ajustar ao disponível”.</li><li><kbd>F4</kbd>, <kbd>2</kbd>, <kbd>Enter</kbd>, <kbd>Enter</kbd>.</li></ol></div>
+      <div class="confira recusa"><h4>Confira a recusa e a correção</h4><ul><li>“Venda recusada: estoque insuficiente. Nada foi baixado.”</li><li>FIT-18: disponível <span class="valor">3 UN</span>, na venda <span class="valor">5 UN</span>; a linha fica vermelha e o carrinho continua.</li><li>Depois do ajuste: 3 UN, total <span class="valor">R$ 19,50</span>, “Venda nº 3” (a recusa não gastou número).</li></ul></div>
+    </article>
+    <article class="cena" id="cena-5">
+      <header><span class="num">Cena 5</span><h3>Desconto e limite do perfil</h3><span class="tag">venda por peso</span>
+        <label class="feito"><input type="checkbox" value="5"> feito</label></header>
+      <div><ol><li>Digite <kbd>2*</kbd> e leia PRG-18: 2 KG de prego.</li><li>No desconto da linha, digite 15% e <kbd>Enter</kbd>.</li><li><kbd>F4</kbd>, <kbd>2</kbd> (PIX), <kbd>Enter</kbd>, <kbd>Enter</kbd>.</li><li><kbd>Esc</kbd> volta à venda. No desconto da linha, digite 10% e <kbd>Enter</kbd>.</li><li><kbd>F4</kbd>, <kbd>2</kbd>, <kbd>Enter</kbd>, <kbd>Enter</kbd>.</li></ol></div>
+      <div class="confira recusa"><h4>Confira a recusa e a correção</h4><ul><li>2 × 22,90 = <span class="valor">R$ 45,80</span>; 15% = R$ 6,87; total R$ 38,93.</li><li>A API recusa: “Desconto de 15.00% acima do limite de 10% do perfil CAIXA: só o ADMIN autoriza”.</li><li>Com 10% (R$ 4,58), o limite exato passa: total <span class="valor">R$ 41,22</span>, “Venda nº 4”.</li></ul></div>
+    </article>
+    <article class="cena" id="cena-6">
+      <header><span class="num">Cena 6</span><h3>O que o CAIXA não pode</h3><span class="tag">cenário 5</span>
+        <label class="feito"><input type="checkbox" value="6"> feito</label></header>
+      <div><ol><li>Leia BUC-06 e olhe a coluna Preço e o menu. Deixe o item na lista para a próxima cena.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>O preço aparece como texto, sem campo para editar; quantidade e desconto são editáveis.</li><li>Nenhuma tela mostra preço de custo; não há menu de produtos, usuários nem relatórios.</li><li>A API também barra: preço manual do CAIXA dá 422 “Só o ADMIN altera o preço de venda”.</li></ul></div>
+    </article>
+    <article class="cena" id="cena-7">
+      <header><span class="num">Cena 7</span><h3>F5 no meio da venda</h3><span class="tag">rascunho</span>
+        <label class="feito"><input type="checkbox" value="7"> feito</label></header>
+      <div><ol><li>Com o BUC-06 na lista, tecle <kbd>F5</kbd>.</li><li>Depois, <kbd>Esc</kbd> para tirar o item e clique em Sair, no canto superior.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Depois de recarregar, continua logado e o BUC-06 continua na lista.</li><li>Ao sair, o rascunho é apagado.</li></ul></div>
+    </article>
+    <article class="cena" id="cena-8">
+      <header><span class="num">Cena 8</span><h3>ADMIN: preço e desconto acima do limite</h3><span class="tag">cenário 5</span>
+        <label class="feito"><input type="checkbox" value="8"> feito</label></header>
+      <div><ol><li>Entre como <code>admin</code> / <code>admin123</code> e abra o caixa dele com <span class="valor">50,00</span>.</li><li>Digite <kbd>10*PAR-38</kbd> e <kbd>Enter</kbd> (SKU com multiplicador).</li><li>No preço da linha, digite 1,50 e <kbd>Enter</kbd>: o campo fica amarelo.</li><li><kbd>F8</kbd>, digite 20% e <kbd>Enter</kbd>.</li><li><kbd>F4</kbd>, <kbd>1</kbd> (Dinheiro), 20,00, <kbd>Enter</kbd>, <kbd>Enter</kbd>.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Subtotal R$ 15,00, desconto R$ 3,00, total <span class="valor">R$ 12,00</span>, troco <span class="valor">R$ 8,00</span>, “Venda nº 5”.</li><li>No Swagger, GET /api/auditoria lista PRECO_MANUAL_VENDA e DESCONTO_ACIMA_LIMITE.</li></ul></div>
+    </article>
+    <article class="cena" id="cena-9">
+      <header><span class="num">Cena 9</span><h3>Fechamento do caixa do caixa1</h3><span class="tag">cenário 6 · Swagger</span>
+        <label class="feito"><input type="checkbox" value="9"> feito</label></header>
+      <div><ol><li>No Swagger (como admin): GET /api/caixas com status=ABERTO e operador=caixa1 mostra o caixa 1.</li><li>POST /api/caixas/1/fechar com o corpo abaixo (dinheiro contado de propósito com R$ 2,48 a menos):<pre>{"contagens":[
+ {"forma":"DINHEIRO","valorContado":110.00},
+ {"forma":"DEBITO","valorContado":10.00},
+ {"forma":"PIX","valorContado":60.72},
+ {"forma":"CREDITO","valorContado":12.70}],
+ "observacao":"Demonstração"}</pre></li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Total esperado <span class="valor">R$ 195,90</span>, contado <span class="valor">R$ 193,42</span>, diferença <span class="valor">−R$ 2,48</span>, toda no dinheiro.</li><li>Por forma, veja a tabela “Fechamento esperado” abaixo.</li></ul></div>
+    </article>
+    <article class="cena" id="cena-10">
+      <header><span class="num">Cena 10</span><h3>Cancelamento pelo ADMIN</h3><span class="tag">cenário 4 · Swagger</span>
+        <label class="feito"><input type="checkbox" value="10"> feito</label></header>
+      <div><ol><li>POST /api/vendas/3/cancelar com <code>{"motivo":"Cliente desistiu"}</code>.</li><li>GET /api/produtos/5 (FIT-18) e GET /api/auditoria.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Venda nº 3 <span class="valor">CANCELADA</span>, R$ 19,50 devolvidos em PIX pelo caixa do admin (o do caixa1 já está fechado).</li><li>FIT-18 volta a 3 UN; a auditoria registra CANCELAMENTO_VENDA com o motivo. A venda continua no histórico.</li></ul></div>
+    </article>
+  </div>
+</section>
+
+<section class="band cinza" id="resultado">
+  <div class="wrap duas">
+    <div>
+      <h2>Fechamento esperado do caixa1</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Forma</th><th class="n">Esperado</th><th class="n">Contado</th><th class="n">Diferença</th></tr></thead>
+        <tbody>
+          <tr><td>Dinheiro <span class="nota">100,00 de fundo + 12,48 da venda 1</span></td><td class="n">112,48</td><td class="n">110,00</td><td class="n" style="color:var(--err)">−2,48</td></tr>
+          <tr><td>Débito <span class="nota">venda 1</span></td><td class="n">10,00</td><td class="n">10,00</td><td class="n">0,00</td></tr>
+          <tr><td>PIX <span class="nota">vendas 3 e 4</span></td><td class="n">60,72</td><td class="n">60,72</td><td class="n">0,00</td></tr>
+          <tr><td>Crédito <span class="nota">venda 2</span></td><td class="n">12,70</td><td class="n">12,70</td><td class="n">0,00</td></tr>
+          <tr><th>Total</th><th class="n">195,90</th><th class="n">193,42</th><th class="n">−2,48</th></tr>
+        </tbody>
+      </table></div>
+      <p class="nota">A venda 5 é do ADMIN e entra no caixa dele, não neste.</p>
+    </div>
+    <div>
+      <h2>Estoque no fim</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Produto</th><th class="n">Início</th><th class="n">Fim</th></tr></thead>
+        <tbody>
+          <tr><td>PAR-14 parafuso 1/4</td><td class="n">200 UN</td><td class="n">184 UN</td></tr>
+          <tr><td>BUC-06 bucha 6 mm</td><td class="n">500 UN</td><td class="n">490 UN</td></tr>
+          <tr><td>FIO-25 fio 2,5 mm</td><td class="n">100 M</td><td class="n">97,5 M</td></tr>
+          <tr><td>PRG-18 prego 18x27</td><td class="n">15 KG</td><td class="n">13 KG</td></tr>
+          <tr><td>FIT-18 veda-rosca</td><td class="n">3 UN</td><td class="n">3 UN</td></tr>
+          <tr><td>PAR-38 parafuso 3/8</td><td class="n">100 UN</td><td class="n">86 UN</td></tr>
+        </tbody>
+      </table></div>
+      <p class="nota">A fita vai a 0 na cena 4 e volta a 3 com o cancelamento da cena 10.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="aceite">
+  <div class="wrap">
+    <h2>Cenários de aceite do escopo</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Cenário</th><th>Onde aparece</th></tr></thead>
+      <tbody>
+        <tr><td>1. Venda com 3 itens e pagamento misto finaliza, baixa o estoque e imprime o comprovante</td><td>Cena 2</td></tr>
+        <tr><td>2. Venda acima do estoque é recusada e nada é baixado</td><td>Cena 4</td></tr>
+        <tr><td>3. Duas vendas simultâneas do último item: só uma conclui</td><td>Teste automático (<code>CenariosAceiteIntegrationTest</code>, 5 caixas ao mesmo tempo); não dá para reproduzir à mão</td></tr>
+        <tr><td>4. Cancelamento pelo ADMIN devolve o estoque e fica no histórico</td><td>Cena 10 (Swagger; a tela de vendas chega na etapa 5C)</td></tr>
+        <tr><td>5. O CAIXA não cancela venda, não altera preço nem vê o custo</td><td>Cenas 6 e 8</td></tr>
+        <tr><td>6. O fechamento mostra esperado, contado e diferença</td><td>Cena 9 (Swagger; a tela de caixa chega na etapa 5C)</td></tr>
+        <tr><td>7. Duplo clique em Finalizar não gera duas vendas</td><td>Cena 3</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<footer class="band cinza">
+  <div class="wrap">Dados fictícios de demonstração, só para dev e homologação. Para recomeçar, reinicie o backend e rode o script de novo. O comprovante impresso não tem valor fiscal.</div>
+</footer>
+
+<script>
+{
+  const chave = 'demo-pdv-cenas';
+  let marcadas = [];
+  try { marcadas = JSON.parse(localStorage.getItem(chave) || '[]'); } catch (e) { marcadas = []; }
+  const caixas = [...document.querySelectorAll('.feito input')];
+  const progresso = document.getElementById('progresso');
+  const salvar = () => { try { localStorage.setItem(chave, JSON.stringify(marcadas)); } catch (e) {} };
+  const atualizar = () => {
+    caixas.forEach(c => { c.checked = marcadas.includes(c.value); c.closest('.cena').classList.toggle('ok', c.checked); });
+    const n = marcadas.length;
+    progresso.textContent = n === 0 ? 'Marque cada cena ao concluir.' : `${n} de ${caixas.length} cenas concluídas.`;
+  };
+  caixas.forEach(c => c.addEventListener('change', () => {
+    marcadas = c.checked ? [...new Set([...marcadas, c.value])] : marcadas.filter(v => v !== c.value);
+    salvar(); atualizar();
+  }));
+  document.getElementById('zerar').addEventListener('click', () => { marcadas = []; salvar(); atualizar(); });
+  atualizar();
+}
+</script>
+
+</body>
+</html>

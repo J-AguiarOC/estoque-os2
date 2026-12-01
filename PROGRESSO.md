@@ -219,6 +219,8 @@ Como a tela funciona:
 - **Chave de idempotência** com `crypto.getRandomValues` (32 hex), não `randomUUID`, que só existe em HTTPS ou localhost (um caixa acessando o dev pela rede local quebraria).
 
 ### Roteiro de teste manual
+**Versão para apresentar: `docs/demo-pdv.html`** (abrir no navegador). Tem as etiquetas com código de barras para imprimir e 10 cenas com os valores esperados, conferidos contra a API. Os dados vêm de `bash scripts/dados-demo.sh`: 6 produtos, 5 com EAN-13 de uso interno (prefixo 2), e o operador `caixa1`. O roteiro curto abaixo continua valendo para testes rápidos.
+
 Preparação (uma vez): `mvn spring-boot:run` e, em outro terminal, `cd frontend && npm run dev`. Abrir http://localhost:5173 e entrar como `admin` / `admin123`. Pelo Swagger (http://localhost:8080/swagger-ui.html, Authorize com admin):
 - 3 produtos: um UN com `codigoBarras` (ex.: `7891234567895`), um UN sem código e um `M` (metro);
 - ENTRADA de 10 em cada;

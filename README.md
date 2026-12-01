@@ -25,6 +25,8 @@ npm run dev     # http://localhost:5173 (o Vite repassa /api ao Spring na 8080)
 ```
 Testes da interface: `npm test` · checagem de tipos e build de produção: `npm run build` (gera `frontend/dist`).
 
+**Dados de demonstração** (só dev/homologação): com o backend no ar, `bash scripts/dados-demo.sh` cria 6 produtos (5 com código de barras) e o operador `caixa1`. O roteiro de demonstração, com as etiquetas para o leitor, está em `docs/demo-pdv.html`.
+
 | O quê | URL |
 |---|---|
 | Swagger UI | http://localhost:8080/swagger-ui.html |
