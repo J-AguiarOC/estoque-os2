@@ -12,9 +12,12 @@ import com.estoque.model.Caixa;
 import com.estoque.model.FormaPagamento;
 import com.estoque.model.Perfil;
 import com.estoque.model.StatusCaixa;
+import com.estoque.model.StatusVenda;
 import com.estoque.model.Usuario;
 import com.estoque.repository.CaixaRepository;
+import com.estoque.repository.TotalPorForma;
 import com.estoque.repository.UsuarioRepository;
+import com.estoque.repository.VendaRepository;
 import com.estoque.security.UsuarioLogado;
 import com.estoque.util.Dinheiro;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -41,10 +44,12 @@ public class CaixaService {
 
     private final CaixaRepository caixas;
     private final UsuarioRepository usuarios;
+    private final VendaRepository vendas;
 
-    public CaixaService(CaixaRepository caixas, UsuarioRepository usuarios) {
+    public CaixaService(CaixaRepository caixas, UsuarioRepository usuarios, VendaRepository vendas) {
         this.caixas = caixas;
         this.usuarios = usuarios;
+        this.vendas = vendas;
     }
 
     /**
@@ -114,11 +119,15 @@ public class CaixaService {
     }
 
     /**
-     * Total recebido em vendas deste caixa, por forma de pagamento (dinheiro já líquido de troco).
-     * Etapa 4C: somar aqui os pagamentos das vendas do caixa. Até lá não há vendas.
+     * Total recebido em vendas concluídas deste caixa, por forma de pagamento (dinheiro já líquido de troco).
+     * Chamado com o caixa travado: nenhuma venda nova entra neste caixa até a transação terminar.
      */
     private Map<FormaPagamento, BigDecimal> vendasPorForma(Caixa caixa) {
-        return Map.of();
+        Map<FormaPagamento, BigDecimal> totais = new EnumMap<>(FormaPagamento.class);
+        for (TotalPorForma t : vendas.totaisPorForma(caixa.getId(), StatusVenda.CONCLUIDA)) {
+            totais.put(t.forma(), t.total());
+        }
+        return totais;
     }
 
     private Caixa travarParaOperar(Long id) {

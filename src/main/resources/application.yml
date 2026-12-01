@@ -28,6 +28,10 @@ app:
       max-falhas-por-login: 5 # mesmo login vindo do mesmo IP
       max-falhas-por-ip: 20   # qualquer login vindo do mesmo IP
       bloqueio: 15m           # janela de contagem e duração do bloqueio (resposta 429 + Retry-After)
+  pdv:
+    limite-desconto-percentual: # desconto máximo (% do bruto da venda) sem o ADMIN; a definir com o cliente
+      caixa: 10
+      vendas: 10
 
 ---
 # ===== DEV: H2 em memória (dados somem ao reiniciar) =====
