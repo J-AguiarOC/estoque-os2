@@ -25,6 +25,8 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
  *            PDV (vender, o próprio caixa, consultar todos os caixas)
  * CAIXA   -> consulta de produtos e PDV (vender e o próprio caixa); nada de OS, cadastro ou relatórios
  *
+ * Clientes: buscar e cadastrar ADMIN, VENDAS e CAIXA; alterar ADMIN e VENDAS; inativar e reativar só ADMIN.
+ *
  * PDV, conforme a tabela da seção 5 do escopo:
  * - cancelar venda e devolução: só ADMIN;
  * - de quem é cada caixa (o próprio, ou qualquer um para o ADMIN) é conferido no CaixaService;
@@ -61,6 +63,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/vendas/*/cancelar", "/api/vendas/*/devolucoes")
                     .hasRole("ADMIN")
                 .requestMatchers("/api/vendas/**").hasAnyRole("ADMIN", "VENDAS", "CAIXA")
+                // clientes (LGPD: ESTOQUE fica de fora; o balcão busca e cadastra, mas não altera nem inativa)
+                .requestMatchers(HttpMethod.GET, "/api/clientes/**").hasAnyRole("ADMIN", "VENDAS", "CAIXA")
+                .requestMatchers(HttpMethod.POST, "/api/clientes").hasAnyRole("ADMIN", "VENDAS", "CAIXA")
+                .requestMatchers(HttpMethod.PUT, "/api/clientes/*").hasAnyRole("ADMIN", "VENDAS")
+                .requestMatchers("/api/clientes/**").hasRole("ADMIN")
                 // relatórios (os de vendas chegam na etapa 6; o CAIXA vê o próprio fechamento em /api/caixas)
                 .requestMatchers("/api/relatorios/vendas/**").hasAnyRole("ADMIN", "VENDAS")
                 .requestMatchers(HttpMethod.GET, "/api/relatorios/baixo-estoque")
