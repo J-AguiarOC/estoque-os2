@@ -592,3 +592,349 @@ button.pagar {
 .painel-pagamento .acoes {
   justify-content: flex-end;
 }
+
+/* ---------- telas de gestão (produtos, clientes, caixa, vendas) ---------- */
+.gestao {
+  --cor-verde: #067647;
+  --cor-verde-fundo: #ecfdf3;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 1280px;
+}
+
+.gestao h1 {
+  margin: 0;
+}
+
+.cabecalho {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.barra-ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+}
+
+.barra-ferramentas input[type='search'] {
+  flex: 1;
+  min-width: 280px;
+  max-width: 520px;
+}
+
+.barra-ferramentas.filtros label {
+  font-size: 0.85rem;
+}
+
+.barra-ferramentas.filtros > button {
+  align-self: flex-end;
+}
+
+.barra-ferramentas .opcao,
+.barra-ferramentas > button {
+  align-self: center;
+}
+
+.opcao {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.tabela {
+  overflow: auto;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+.tabela[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.tabela tbody tr:hover td {
+  background: color-mix(in srgb, var(--cor-primaria) 6%, var(--cor-superficie));
+}
+
+.tabela tfoot th {
+  position: static;
+  font-size: 1rem;
+  color: var(--cor-texto);
+  border-bottom: 0;
+}
+
+tr.inativo td {
+  color: var(--cor-suave);
+}
+
+.mono {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+/* célula comum (flex quebraria a borda da linha); botões lado a lado à direita */
+td.acoes-linha {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.acoes-linha button {
+  padding: 3px 10px;
+  font-size: 0.85rem;
+}
+
+.acoes-linha button + button {
+  margin-left: 6px;
+}
+
+.acoes.fim {
+  justify-content: flex-end;
+}
+
+.etiqueta {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--cor-borda);
+  color: var(--cor-suave);
+  white-space: nowrap;
+}
+
+.etiqueta.ok {
+  color: var(--cor-verde);
+  border-color: currentColor;
+  background: var(--cor-verde-fundo);
+}
+
+.etiqueta.cancelada {
+  color: var(--cor-erro);
+  border-color: currentColor;
+  background: var(--cor-erro-fundo);
+}
+
+.etiqueta.filtro-ativo {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  color: var(--cor-primaria);
+  border-color: currentColor;
+}
+
+.etiqueta.filtro-ativo button.remover {
+  padding: 0 4px;
+  font-size: 1rem;
+}
+
+.positivo {
+  color: var(--cor-verde, #067647);
+}
+
+.negativo {
+  color: var(--cor-erro);
+  font-weight: 600;
+}
+
+.aviso-texto {
+  color: var(--cor-aviso);
+  font-weight: 600;
+}
+
+.mensagem.sucesso {
+  margin: 0;
+  color: var(--cor-verde, #067647);
+  background: var(--cor-verde-fundo, #ecfdf3);
+}
+
+.vazio {
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  color: var(--cor-suave);
+  border: 2px dashed var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+.paginacao {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.paginacao button {
+  padding: 4px 12px;
+}
+
+.pilha {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pilha h3,
+.pilha p {
+  margin: 0;
+}
+
+.form-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.form-grade .largo {
+  grid-column: 1 / -1;
+}
+
+.campo small {
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.erro-campo {
+  color: var(--cor-erro);
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.erro-campo.bloco {
+  display: block;
+}
+
+fieldset {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+fieldset.opcoes {
+  display: flex;
+  gap: 20px;
+}
+
+legend {
+  padding: 0 4px;
+  font-weight: 500;
+}
+
+button.perigo {
+  background: var(--cor-erro);
+  border-color: var(--cor-erro);
+  color: #fff;
+}
+
+button.secundario.perigo {
+  background: transparent;
+  color: var(--cor-erro);
+}
+
+button.perigo:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cor-erro) 85%, #000);
+}
+
+button.secundario.perigo:hover:not(:disabled) {
+  background: var(--cor-erro-fundo);
+}
+
+.alerta {
+  padding: 14px 16px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-fundo);
+}
+
+.dialogo {
+  max-height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--cor-superficie);
+  border-radius: 10px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.25);
+}
+
+.dialogo:focus {
+  outline: none;
+}
+
+.dialogo-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.dialogo-topo h2 {
+  margin: 0;
+}
+
+.cartao-largo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+}
+
+dl.resumo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+
+dl.resumo dt {
+  font-size: 0.8rem;
+  color: var(--cor-suave);
+}
+
+dl.resumo dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+dl.resumo.vertical {
+  flex-direction: column;
+  gap: 4px;
+}
+
+dl.resumo.vertical > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.duas-colunas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.lista-simples {
+  margin: 0;
+  padding-left: 20px;
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--cor-primaria);
+  margin-bottom: 8px;
+}

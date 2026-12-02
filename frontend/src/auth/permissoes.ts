@@ -8,6 +8,7 @@ export type Tela =
   | 'venda'
   | 'caixa'
   | 'vendas'
+  | 'clientes'
   | 'produtos'
   | 'ordens'
   | 'relatorios'
@@ -18,6 +19,7 @@ const TELAS: Record<Tela, readonly Perfil[]> = {
   venda: ['ADMIN', 'VENDAS', 'CAIXA'],
   caixa: ['ADMIN', 'VENDAS', 'CAIXA'],
   vendas: ['ADMIN', 'VENDAS', 'CAIXA'], // o CAIXA vê só as próprias (filtro na API)
+  clientes: ['ADMIN', 'VENDAS', 'CAIXA'], // LGPD: o ESTOQUE não vê clientes
   // a API deixa o CAIXA consultar produtos, mas ele busca pela tela de venda; menu enxuto no balcão
   produtos: ['ADMIN', 'ESTOQUE', 'VENDAS'],
   ordens: ['ADMIN', 'ESTOQUE', 'VENDAS'],
@@ -31,15 +33,25 @@ export type Acao =
   | 'descontoAcimaDoLimite'
   | 'cancelarVenda'
   | 'verCusto'
-  | 'editarProduto';
+  | 'editarProduto'
+  | 'verTodosOperadores'
+  | 'operarCaixaAlheio'
+  | 'cadastrarCliente'
+  | 'alterarCliente'
+  | 'inativarCliente';
 
-/** Tabela da seção 5 do escopo do PDV. */
+/** Tabela da seção 5 do escopo do PDV e regras de clientes (SecurityConfig). */
 const ACOES: Record<Acao, readonly Perfil[]> = {
   alterarPreco: ['ADMIN'],
   descontoAcimaDoLimite: ['ADMIN'],
   cancelarVenda: ['ADMIN'], // e devolução
   verCusto: ['ADMIN', 'ESTOQUE'],
-  editarProduto: ['ADMIN', 'ESTOQUE'],
+  editarProduto: ['ADMIN', 'ESTOQUE'], // cadastro, inativação e movimentação de estoque
+  verTodosOperadores: ['ADMIN', 'VENDAS'], // caixas e vendas de todos; o CAIXA só os próprios
+  operarCaixaAlheio: ['ADMIN'], // sangria, suprimento e fechamento do caixa de outro operador
+  cadastrarCliente: ['ADMIN', 'VENDAS', 'CAIXA'],
+  alterarCliente: ['ADMIN', 'VENDAS'],
+  inativarCliente: ['ADMIN'], // e reativar
 };
 
 export function podeAcessar(perfil: Perfil, tela: Tela): boolean {

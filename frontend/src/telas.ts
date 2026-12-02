@@ -6,6 +6,7 @@ export const TELAS: readonly { tela: Tela; caminho: string; titulo: string }[] =
   { tela: 'venda', caminho: '/venda', titulo: 'Venda' },
   { tela: 'caixa', caminho: '/caixa', titulo: 'Caixa' },
   { tela: 'vendas', caminho: '/vendas', titulo: 'Vendas' },
+  { tela: 'clientes', caminho: '/clientes', titulo: 'Clientes' },
   { tela: 'produtos', caminho: '/produtos', titulo: 'Produtos' },
   { tela: 'ordens', caminho: '/ordens-servico', titulo: 'Ordens de serviço' },
   { tela: 'relatorios', caminho: '/relatorios', titulo: 'Relatórios' },

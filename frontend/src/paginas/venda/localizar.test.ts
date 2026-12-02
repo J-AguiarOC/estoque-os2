@@ -15,7 +15,7 @@ function fontes(porCodigo: Produto | null, busca: Produto[]): FontesProduto {
     porCodigo: vi.fn(() =>
       porCodigo ? Promise.resolve(porCodigo) : Promise.reject(new ErroApi(404, 'não encontrado')),
     ),
-    buscar: vi.fn(() => Promise.resolve({ content: busca, totalElements: busca.length })),
+    buscar: vi.fn(() => Promise.resolve({ content: busca, page: { size: 20, number: 0, totalElements: busca.length, totalPages: 1 } })),
   };
 }
 
