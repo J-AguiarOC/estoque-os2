@@ -15,8 +15,8 @@ describe('telas por perfil', () => {
     expect(telasDe('ADMIN')).toHaveLength(9);
   });
 
-  it('CAIXA fica no balcão: venda, caixa, as próprias vendas e clientes', () => {
-    expect(telasDe('CAIXA')).toEqual(['venda', 'caixa', 'vendas', 'clientes']);
+  it('CAIXA fica no balcão: venda, caixa, as próprias vendas, clientes e os próprios relatórios', () => {
+    expect(telasDe('CAIXA')).toEqual(['venda', 'caixa', 'vendas', 'clientes', 'relatorios']);
   });
 
   it('ESTOQUE não vende, não abre caixa e não vê clientes (LGPD)', () => {

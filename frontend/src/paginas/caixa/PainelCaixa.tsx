@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { TipoMovimentoCaixa } from '../../api/caixas';
+import { comprovanteFechamento } from '../../api/relatorios';
 import type { Caixa } from '../../api/tipos';
+import { imprimirHtml } from '../../componentes/comprovante';
+import { MensagemErro } from '../../componentes/MensagemErro';
+import { useEnvio } from '../../hooks/useEnvio';
 import { formatarDinheiro, paraCentavos } from '../../util/dinheiro';
 import { formatarDataHora } from '../../util/formato';
 import { nomeDaForma } from '../venda/pagamento';
@@ -11,11 +15,29 @@ import { resumirMovimentos, situacaoDiferenca } from './fechamento';
 const dinheiro = (v: number) => formatarDinheiro(paraCentavos(v));
 
 /** Diferença com sinal e a palavra (cor não basta para quem não distingue vermelho e verde). */
-function Diferenca({ valor }: { valor: number }) {
+export function Diferenca({ valor }: { valor: number }) {
   const centavos = paraCentavos(valor);
   const s = situacaoDiferenca(centavos);
   const texto = s === 'confere' ? 'confere' : `${s} de ${formatarDinheiro(Math.abs(centavos))}`;
   return <span className={s === 'falta' ? 'negativo' : s === 'sobra' ? 'aviso-texto' : 'positivo'}>{texto}</span>;
+}
+
+/** Imprime o resumo do fechamento (cupom de 80 mm), para conferir com a gaveta e assinar. */
+export function ImprimirFechamento({ caixaId, rotulo = 'Imprimir fechamento' }: { caixaId: number; rotulo?: string }) {
+  const impressao = useEnvio();
+  return (
+    <>
+      <button
+        type="button"
+        className="secundario"
+        disabled={impressao.enviando}
+        onClick={() => void impressao.executar(async () => imprimirHtml(await comprovanteFechamento(caixaId)))}
+      >
+        {impressao.enviando ? 'Abrindo impressão…' : rotulo}
+      </button>
+      <MensagemErro erro={impressao.erro} />
+    </>
+  );
 }
 
 /** Conferência do fechamento: esperado × contado por forma. */
@@ -60,6 +82,9 @@ export function ResultadoFechamento({ caixa }: { caixa: Caixa }) {
         Fechado em {caixa.dataFechamento && formatarDataHora(caixa.dataFechamento)} por {caixa.fechadoPor}
         {caixa.observacaoFechamento && ` · “${caixa.observacaoFechamento}”`}
       </p>
+      <div className="acoes">
+        <ImprimirFechamento caixaId={caixa.id} />
+      </div>
     </div>
   );
 }

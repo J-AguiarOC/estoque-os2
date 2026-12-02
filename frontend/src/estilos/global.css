@@ -911,6 +911,59 @@ dl.resumo dd {
   font-variant-numeric: tabular-nums;
 }
 
+/* cartões de totais dos relatórios: lado a lado, dentro de uma moldura */
+dl.resumo.cartao-largo {
+  flex-direction: row;
+  gap: 12px 40px;
+}
+
+dl.resumo.cartao-largo dd {
+  font-size: 1.15rem;
+}
+
+/* abas da tela de relatórios */
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.abas button {
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  color: var(--cor-suave);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--raio) var(--raio) 0 0;
+}
+
+.abas button:hover {
+  color: var(--cor-primaria);
+}
+
+.abas button[aria-selected='true'] {
+  color: var(--cor-primaria);
+  font-weight: 600;
+  background: var(--cor-superficie);
+  border-color: var(--cor-borda);
+  border-bottom-color: var(--cor-superficie);
+}
+
+/* botões de período pronto (Hoje, Ontem, 7 dias…) */
+.periodos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-self: flex-end;
+}
+
+.periodos button[aria-pressed='true'] {
+  color: var(--cor-primaria);
+  border-color: var(--cor-primaria);
+  font-weight: 600;
+}
+
 dl.resumo.vertical {
   flex-direction: column;
   gap: 4px;

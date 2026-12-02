@@ -194,6 +194,151 @@ export interface ClienteRequest {
   email: string;
 }
 
+/**
+ * RelatorioVendas<L, T>: o filtro aplicado (o CAIXA recebe sempre o próprio login em operador), as linhas e a
+ * linha de total. Cada valor entra no dia em que aconteceu: devolução conta no dia em que foi feita.
+ */
+export interface Relatorio<L, T = L> {
+  de: string;
+  ate: string;
+  operador: string | null;
+  linhas: L[];
+  total: T;
+}
+
+/** Um dia (no total, dia = null). vendido já sem descontos; liquido = vendido − devolvido */
+export interface LinhaDia {
+  dia: string | null;
+  vendas: number;
+  bruto: number;
+  descontos: number;
+  vendido: number;
+  devolucoes: number;
+  devolvido: number;
+  liquido: number;
+  ticketMedio: number;
+}
+
+/** Uma forma (no total, forma = null). recebido = aplicado às vendas (dinheiro sem o troco) */
+export interface LinhaForma {
+  forma: FormaPagamento | null;
+  vendas: number;
+  recebido: number;
+  devolucoes: number;
+  reembolsado: number;
+  liquido: number;
+}
+
+export interface LinhaOperador {
+  operador: string | null;
+  nome: string | null;
+  vendas: number;
+  vendido: number;
+  devolucoes: number;
+  devolvido: number;
+  liquido: number;
+  ticketMedio: number;
+}
+
+/** Mais vendidos (valor com o rateio do desconto da venda). No total, as quantidades são null. */
+export interface LinhaProduto {
+  produtoId: number | null;
+  sku: string | null;
+  nome: string | null;
+  unidade: UnidadeMedida | null;
+  quantidadeVendida: number | null;
+  valorVendido: number;
+  quantidadeDevolvida: number | null;
+  valorDevolvido: number;
+  quantidadeLiquida: number | null;
+  valorLiquido: number;
+}
+
+/** operador: quem fez a venda; usuario: quem cancelou ou devolveu */
+export interface LinhaDevolucao {
+  id: number;
+  dataHora: string;
+  tipo: 'CANCELAMENTO' | 'DEVOLUCAO';
+  vendaId: number;
+  vendaNumero: number;
+  operador: string;
+  usuario: string;
+  motivo: string;
+  caixaId: number;
+  valor: number;
+  itens: { sku: string; nome: string; unidade: UnidadeMedida; quantidade: number; valor: number }[];
+  reembolsos: Reembolso[];
+}
+
+export interface TotalDevolucoes {
+  cancelamentos: number;
+  devolucoes: number;
+  valor: number;
+  porForma: Reembolso[];
+}
+
+/** esperado = vendas − reembolsos (+ fundo + suprimentos − sangrias no dinheiro); diferenca = contado − esperado */
+export interface FormaCaixa {
+  forma: FormaPagamento;
+  vendas: number;
+  reembolsos: number;
+  esperado: number;
+  contado: number;
+  diferenca: number;
+}
+
+export interface LinhaCaixa {
+  caixaId: number;
+  operador: string;
+  dataAbertura: string;
+  dataFechamento: string;
+  fechadoPor: string;
+  observacao: string | null;
+  vendas: number;
+  devolucoes: number;
+  fundoTroco: number;
+  suprimentos: number;
+  sangrias: number;
+  formas: FormaCaixa[];
+  totalEsperado: number;
+  totalContado: number;
+  diferenca: number;
+}
+
+export interface TotalCaixas {
+  caixas: number;
+  formas: FormaCaixa[];
+  esperado: number;
+  contado: number;
+  diferenca: number;
+}
+
+/** CurvaAbcResponse (consumo = saídas menos devoluções de venda) */
+export interface CurvaAbc {
+  inicio: string;
+  fim: string;
+  total: number;
+  itens: { sku: string; nome: string; valor: number; percentual: number; percentualAcumulado: number; classe: 'A' | 'B' | 'C' }[];
+}
+
+/** EstoqueValorResponse (custo e margem só para ADMIN e ESTOQUE) */
+export interface ValorEstoque {
+  totalCusto?: number;
+  totalVenda: number;
+  margemPotencial?: number;
+  itens: {
+    produtoId: number;
+    sku: string;
+    nome: string;
+    unidade: UnidadeMedida;
+    quantidade: number;
+    precoCusto?: number;
+    precoVenda: number;
+    valorCusto?: number;
+    valorVenda: number;
+  }[];
+}
+
 /** VendaRequest: precoUnitario e descontos opcionais; dinheiro = valor entregue pelo cliente */
 export interface VendaRequest {
   itens: { produtoId: number; quantidade: number; precoUnitario?: number; desconto?: number }[];

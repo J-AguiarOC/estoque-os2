@@ -23,7 +23,8 @@ const TELAS: Record<Tela, readonly Perfil[]> = {
   // a API deixa o CAIXA consultar produtos, mas ele busca pela tela de venda; menu enxuto no balcão
   produtos: ['ADMIN', 'ESTOQUE', 'VENDAS'],
   ordens: ['ADMIN', 'ESTOQUE', 'VENDAS'],
-  relatorios: ['ADMIN', 'ESTOQUE', 'VENDAS'], // VENDAS: baixo estoque e vendas; ESTOQUE: estoque e Curva ABC
+  // abas por perfil em paginas/relatorios: o CAIXA vê os de vendas só com os próprios dados; ESTOQUE, só os de estoque
+  relatorios: ['ADMIN', 'ESTOQUE', 'VENDAS', 'CAIXA'],
   usuarios: ['ADMIN'],
   auditoria: ['ADMIN'],
 };

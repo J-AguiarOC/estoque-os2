@@ -9,6 +9,7 @@ import { Login } from './paginas/Login';
 import { TelaCaixa } from './paginas/caixa/TelaCaixa';
 import { TelaClientes } from './paginas/clientes/TelaClientes';
 import { TelaProdutos } from './paginas/produtos/TelaProdutos';
+import { TelaRelatorios } from './paginas/relatorios/TelaRelatorios';
 import { TelaVenda } from './paginas/venda/TelaVenda';
 import { TelaVendas } from './paginas/vendas/TelaVendas';
 import { caminhoDe, TELAS } from './telas';
@@ -20,6 +21,7 @@ const PAGINAS: Partial<Record<Tela, ReactNode>> = {
   vendas: <TelaVendas />,
   clientes: <TelaClientes />,
   produtos: <TelaProdutos />,
+  relatorios: <TelaRelatorios />,
 };
 
 function Inicio() {
