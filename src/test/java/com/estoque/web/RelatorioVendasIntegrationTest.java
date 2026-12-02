@@ -326,6 +326,23 @@ class RelatorioVendasIntegrationTest extends IntegrationTestBase {
         assertThat(relatorio("devolucoes", ADMIN, "de", HOJE, "ate", HOJE, "operador", "op2").get("linhas").size()).isZero();
     }
 
+    // ---------- Curva ABC (relatório de estoque) ----------
+
+    /**
+     * Pendência da etapa 4: item vendido e devolvido não é consumo. A bucha foi vendida e cancelada (sai da
+     * curva); do parafuso, 3 saíram e 1 voltou.
+     */
+    @Test
+    void curvaAbcDescontaAsDevolucoesDeVenda() throws Exception {
+        JsonNode r = json.readTree(mvc.perform(get("/api/relatorios/curva-abc").with(ADMIN)
+                        .param("inicio", ONTEM).param("fim", HOJE))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(r.get("itens").findValuesAsText("sku")).containsExactly("CAB-1", "PAR-1");
+        assertValor(r.at("/itens/0/valor"), "28.00");
+        assertValor(r.at("/itens/1/valor"), "20.00");
+        assertValor(r.get("total"), "48.00");
+    }
+
     // ---------- CSV ----------
 
     @Test

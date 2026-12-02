@@ -7,7 +7,6 @@ import com.estoque.dto.EstoqueValorItem;
 import com.estoque.dto.EstoqueValorResponse;
 import com.estoque.dto.ProdutoResponse;
 import com.estoque.exception.BusinessException;
-import com.estoque.model.TipoMovimentacao;
 import com.estoque.repository.MovimentacaoRepository;
 import com.estoque.repository.ProdutoRepository;
 import com.estoque.util.Csv;
@@ -46,7 +45,10 @@ public class RelatorioService {
         return new EstoqueValorResponse(custo, venda, venda.subtract(custo), itens);
     }
 
-    /** Curva ABC sobre o valor das SAÍDAS no período (datas inclusivas; padrão: últimos 30 dias). */
+    /**
+     * Curva ABC sobre o valor das SAÍDAS no período, descontadas as devoluções de venda feitas no período
+     * (datas inclusivas; padrão: últimos 30 dias).
+     */
     public CurvaAbcResponse curvaAbc(LocalDate inicio, LocalDate fim) {
         LocalDate ate = fim != null ? fim : LocalDate.now();
         LocalDate de = inicio != null ? inicio : ate.minusDays(JANELA_PADRAO_DIAS);
@@ -54,7 +56,7 @@ public class RelatorioService {
             throw new BusinessException("A data inicial não pode ser posterior à data final");
         }
         List<ConsumoProduto> consumos = movimentacoes.consumoPorProduto(
-                TipoMovimentacao.SAIDA, de.atStartOfDay(), ate.plusDays(1).atStartOfDay());
+                de.atStartOfDay(), ate.plusDays(1).atStartOfDay());
         BigDecimal total = consumos.stream().map(ConsumoProduto::valor).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new CurvaAbcResponse(de, ate, Dinheiro.de(total), CurvaAbc.calcular(consumos));
     }
