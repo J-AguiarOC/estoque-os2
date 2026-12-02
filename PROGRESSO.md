@@ -252,6 +252,14 @@ Preparação (uma vez): `mvn spring-boot:run` e, em outro terminal, `cd frontend
   - um comprovante que não carrega desiste em 10 s.
 - Teste: `comprovante.test.ts` falhou antes da correção (4 de 6) e passa depois. Também conferido num Chrome 158 headless dirigido pelo protocolo de depuração, com Esc, clique em "Nova venda" e F4 depois da impressão.
 
+### Correção: ordenação inválida dava 500 e o Swagger pedia `pageable` (2026-12-02)
+- **Sintoma** (cena 8 do roteiro): o Swagger mostrava `pageable` como objeto obrigatório, com exemplo `size` 1 e `sort` "string". Executado assim, dava 500 em todas as listas paginadas (auditoria, caixas, produtos, OS, movimentações), porque o sort virava `ORDER BY` de um campo inexistente.
+- **Correção**:
+  - `@ParameterObject` nos `Pageable`: `page`, `size` e `sort` aparecem separados e opcionais;
+  - `util/Paginacao`: as listas de ordem fixa (auditoria, caixas, movimentações) descartam o sort; produtos e OS aceitam uma lista fechada de campos e dão 400 (`erros.sort`) para o resto;
+  - `precoCusto` fica fora da lista, porque ordenar por ele revelaria a ordem dos custos a VENDAS e CAIXA.
+- Teste: `PaginacaoIntegrationTest` (8 testes). Antes da correção, 7 falhavam. Testes: backend 224, sem falhas.
+
 ### Pendências
 - 5C: telas de gestão (produtos com o campo de código de barras, caixa com sangria/suprimento/fechamento, histórico de vendas). A tela de clientes depende de `/api/clientes`, que ainda não existe.
 - Cliente na venda (escopo 4.2): depende de `/api/clientes`.

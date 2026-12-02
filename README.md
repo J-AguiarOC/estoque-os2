@@ -117,6 +117,7 @@ curl -u admin -X POST localhost:8080/api/vendas -H 'Content-Type: application/js
 - **Schema só por Flyway** (`ddl-auto: none`), SQL portável entre PostgreSQL e H2.
 - **API devolve DTOs** (nunca entidades), `open-in-view` desligado, listagem de OS sem tocar nos itens, detalhe em uma consulta (`@EntityGraph`).
 - **Erros em RFC 7807** (`application/problem+json`): 400 validação (com `erros` por campo), 404, 409 (SKU ou código de barras duplicado/concorrência), 422 (regra de negócio). O 422 de estoque insuficiente (venda e OS) traz também `faltas: [{produtoId, sku, nome, unidade, disponivel, necessario}]`.
+- **Paginação** (`page`, `size`, `sort`, todos opcionais): auditoria, caixas e movimentações têm ordem fixa (mais recentes primeiro) e ignoram o `sort`. Produtos ordenam por `nome`, `sku`, `precoVenda`, `quantidadeEstoque` e `estoqueMinimo`; ordens de serviço, por `dataAbertura`, `dataFechamento`, `cliente`, `status` e `valorTotal`. Outro campo dá 400 com `erros.sort` (o custo fica de fora para não revelar a ordem dos custos a VENDAS e CAIXA).
 - **Código de barras** (`codigoBarras`): opcional, único, de 8 a 14 dígitos, guardado como texto (zeros à esquerda contam). Ao atualizar o produto, omitido mantém o atual e `""` remove.
 - CSV pronto para Excel pt-BR (`;`, vírgula decimal, UTF-8 com BOM) e protegido contra injeção de fórmulas.
 
