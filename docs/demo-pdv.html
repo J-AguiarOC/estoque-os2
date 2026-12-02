@@ -159,8 +159,9 @@ footer{color:var(--muted);font-size:14px}
       <div class="passo"><b class="n">2</b><h3>Dados de demonstração</h3>
         <div><p>Em outro terminal (Git Bash). Cria os 6 produtos com estoque e o operador <code>caixa1</code>; rodar de novo não duplica.</p><pre>bash scripts/dados-demo.sh</pre></div></div>
       <div class="passo"><b class="n">3</b><h3>Interface</h3>
-        <div><p>Abra <code>http://localhost:5173</code>. Para as cenas 9 e 10, deixe o Swagger aberto em <code>http://localhost:8080/swagger-ui.html</code> (Authorize com o admin).</p><pre>cd frontend
-npm run dev</pre></div></div>
+        <div><p>Abra <code>http://localhost:5173</code>. Para as cenas 8 a 10, deixe o Swagger aberto em <code>http://localhost:8080/swagger-ui.html</code> e clique em Authorize com o admin.</p><pre>cd frontend
+npm run dev</pre>
+        <p class="nota">No Swagger, cada rota pede <b>Try it out</b> e <b>Execute</b>; o resultado sai em <b>Server response</b>. Onde houver o campo <code>pageable</code>, troque o exemplo por <code>{"page": 0, "size": 50}</code>: o exemplo pronto (<code>size</code> 1 e <code>sort</code> "string") traz um registro só ou dá erro.</p></div></div>
       <div class="passo"><b class="n">4</b><h3>Usuários</h3>
         <div class="scroll"><table>
           <thead><tr><th>Login</th><th>Senha</th><th>Perfil</th></tr></thead>
@@ -223,13 +224,13 @@ npm run dev</pre></div></div>
     <article class="cena" id="cena-8">
       <header><span class="num">Cena 8</span><h3>ADMIN: preço e desconto acima do limite</h3><span class="tag">cenário 5</span>
         <label class="feito"><input type="checkbox" value="8"> feito</label></header>
-      <div><ol><li>Entre como <code>admin</code> / <code>admin123</code> e abra o caixa dele com <span class="valor">50,00</span>.</li><li>Digite <kbd>10*PAR-38</kbd> e <kbd>Enter</kbd> (SKU com multiplicador).</li><li>No preço da linha, digite 1,50 e <kbd>Enter</kbd>: o campo fica amarelo.</li><li><kbd>F8</kbd>, digite 20% e <kbd>Enter</kbd>.</li><li><kbd>F4</kbd>, <kbd>1</kbd> (Dinheiro), 20,00, <kbd>Enter</kbd>, <kbd>Enter</kbd>.</li></ol></div>
-      <div class="confira"><h4>Confira</h4><ul><li>Subtotal R$ 15,00, desconto R$ 3,00, total <span class="valor">R$ 12,00</span>, troco <span class="valor">R$ 8,00</span>, “Venda nº 5”.</li><li>No Swagger, GET /api/auditoria lista PRECO_MANUAL_VENDA e DESCONTO_ACIMA_LIMITE.</li></ul></div>
+      <div><ol><li>Entre como <code>admin</code> / <code>admin123</code> e abra o caixa dele com <span class="valor">50,00</span>.</li><li>Digite <kbd>10*PAR-38</kbd> e <kbd>Enter</kbd> (SKU com multiplicador).</li><li>No preço da linha, digite 1,50 e <kbd>Enter</kbd>: o campo fica amarelo.</li><li><kbd>F8</kbd>, digite 20% e <kbd>Enter</kbd>.</li><li><kbd>F4</kbd>, <kbd>1</kbd> (Dinheiro), 20,00, <kbd>Enter</kbd>, <kbd>Enter</kbd>.</li><li>No Swagger, abra <b>GET /api/auditoria</b>, clique em <b>Try it out</b>, troque o exemplo do campo <code>pageable</code> por <code>{"page": 0, "size": 50}</code> e clique em <b>Execute</b>.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Subtotal R$ 15,00, desconto R$ 3,00, total <span class="valor">R$ 12,00</span>, troco <span class="valor">R$ 8,00</span>, “Venda nº 5”.</li><li>Em Responses, no bloco <b>Server response</b> (o “Example Value” é só o modelo): PRECO_MANUAL_VENDA (precoUnitario 1.90 → 1.50) e DESCONTO_ACIMA_LIMITE (limite 10% → 20.00%), os dois com usuário admin.</li></ul></div>
     </article>
     <article class="cena" id="cena-9">
       <header><span class="num">Cena 9</span><h3>Fechamento do caixa do caixa1</h3><span class="tag">cenário 6 · Swagger</span>
         <label class="feito"><input type="checkbox" value="9"> feito</label></header>
-      <div><ol><li>No Swagger (como admin): GET /api/caixas com status=ABERTO e operador=caixa1 mostra o caixa 1.</li><li>POST /api/caixas/1/fechar com o corpo abaixo (dinheiro contado de propósito com R$ 2,48 a menos):<pre>{"contagens":[
+      <div><ol><li>No Swagger (como admin): <b>GET /api/caixas</b> → Try it out → status <code>ABERTO</code>, operador <code>caixa1</code> e <code>pageable</code> <code>{"page": 0, "size": 20}</code> → Execute. O caixa do caixa1 é o <code>id</code> 1.</li><li><b>POST /api/caixas/{id}/fechar</b> com id 1 e o corpo abaixo (dinheiro contado de propósito com R$ 2,48 a menos):<pre>{"contagens":[
  {"forma":"DINHEIRO","valorContado":110.00},
  {"forma":"DEBITO","valorContado":10.00},
  {"forma":"PIX","valorContado":60.72},
@@ -240,7 +241,7 @@ npm run dev</pre></div></div>
     <article class="cena" id="cena-10">
       <header><span class="num">Cena 10</span><h3>Cancelamento pelo ADMIN</h3><span class="tag">cenário 4 · Swagger</span>
         <label class="feito"><input type="checkbox" value="10"> feito</label></header>
-      <div><ol><li>POST /api/vendas/3/cancelar com <code>{"motivo":"Cliente desistiu"}</code>.</li><li>GET /api/produtos/5 (FIT-18) e GET /api/auditoria.</li></ol></div>
+      <div><ol><li><b>POST /api/vendas/{id}/cancelar</b> com id 3 e o corpo <code>{"motivo":"Cliente desistiu"}</code>.</li><li><b>GET /api/produtos/{id}</b> com id 5 (FIT-18) e <b>GET /api/auditoria</b> como na cena 8.</li></ol></div>
       <div class="confira"><h4>Confira</h4><ul><li>Venda nº 3 <span class="valor">CANCELADA</span>, R$ 19,50 devolvidos em PIX pelo caixa do admin (o do caixa1 já está fechado).</li><li>FIT-18 volta a 3 UN; a auditoria registra CANCELAMENTO_VENDA com o motivo. A venda continua no histórico.</li></ul></div>
     </article>
   </div>
