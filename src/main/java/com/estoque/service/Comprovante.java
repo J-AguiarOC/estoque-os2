@@ -1,112 +1,75 @@
 package com.estoque.service;
 
 import com.estoque.dto.VendaResponse;
+import com.estoque.model.FormaPagamento;
 import com.estoque.model.StatusVenda;
 import com.estoque.util.Quantidade;
-import org.springframework.web.util.HtmlUtils;
 
-import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
+
+import static com.estoque.service.Cupom.reais;
 
 /**
  * Comprovante NÃO fiscal em cupom de 80 mm (escopo 4.8), impresso pelo navegador (window.print).
- * Função pura sobre o DTO da venda: todo texto que veio do cadastro passa por escape de HTML.
+ * Função pura sobre o DTO da venda; o escape de HTML e a altura da página ficam no {@link Cupom}.
  */
 public final class Comprovante {
 
-    public static final String SEM_VALOR_FISCAL = "Este comprovante não possui valor fiscal.";
+    /** Frase do rodapé, além do "SEM VALOR FISCAL" em destaque. */
+    public static final String NAO_SUBSTITUI_NOTA = "Este comprovante não possui valor fiscal e não substitui a nota fiscal.";
 
-    private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
-    private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-
-    private static final String ESTILO = """
-            @page { size: 80mm auto; margin: 0; }
-            body { width: 72mm; margin: 4mm; font: 12px/1.35 monospace; color: #000; background: #fff; }
-            h1 { font-size: 14px; text-align: center; margin: 0 0 4px; }
-            .centro { text-align: center; }
-            .linha { display: flex; justify-content: space-between; gap: 8px; }
-            .item { margin-top: 4px; }
-            .det { padding-left: 8px; }
-            .total { font-weight: bold; font-size: 14px; }
-            .aviso { margin-top: 8px; text-align: center; font-weight: bold; }
-            hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
-            """;
+    static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private Comprovante() {
     }
 
     public static String html(VendaResponse v) {
-        StringBuilder b = new StringBuilder(2048);
-        b.append("<!doctype html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">")
-                .append("<title>Venda ").append(v.numero()).append("</title><style>").append(ESTILO)
-                .append("</style></head><body>");
-        b.append("<h1>COMPROVANTE DE VENDA</h1>");
-        b.append("<div class=\"centro\">NÃO FISCAL</div><hr>");
-        b.append("<div class=\"linha\"><span>Venda nº ").append(v.numero()).append("</span><span>")
-                .append(v.dataHora().format(DATA_HORA)).append("</span></div>");
-        b.append("<div>Operador: ").append(e(v.operador())).append("</div>");
+        Cupom c = new Cupom()
+                .titulo("COMPROVANTE DE VENDA")
+                .centro(Cupom.SEM_VALOR_FISCAL)
+                .separador()
+                .linha("Venda nº " + v.numero(), v.dataHora().format(DATA_HORA))
+                .texto("Operador: " + v.operador());
         if (v.status() == StatusVenda.CANCELADA) {
-            b.append("<div class=\"aviso\">VENDA CANCELADA</div>");
+            c.aviso("VENDA CANCELADA");
         }
-        b.append("<hr>");
+        c.separador();
 
         for (VendaResponse.Item i : v.itens()) {
-            b.append("<div class=\"item\">").append(e(i.sku())).append(" ").append(e(i.nome())).append("</div>");
-            b.append("<div class=\"linha det\"><span>")
-                    .append(e(Quantidade.formatar(i.quantidade(), i.unidade()))).append(" x ")
-                    .append(r(i.precoUnitario())).append("</span><span>").append(r(i.subtotal())).append("</span></div>");
+            c.item(i.sku() + " " + i.nome())
+                    .detalhe(Quantidade.formatar(i.quantidade(), i.unidade()) + " x " + reais(i.precoUnitario()),
+                            reais(i.subtotal()));
             if (i.desconto().signum() > 0) {
-                linha(b, "det", "Desconto", "-" + r(i.desconto()));
+                c.detalhe("Desconto", "-" + reais(i.desconto()));
             }
         }
-        b.append("<hr>");
-        linha(b, null, "Subtotal", r(v.subtotal()));
+        c.separador().linha("Subtotal", reais(v.subtotal()));
         if (v.descontoItens().signum() > 0) {
-            linha(b, null, "Descontos nos itens", "-" + r(v.descontoItens()));
+            c.linha("Descontos nos itens", "-" + reais(v.descontoItens()));
         }
         if (v.descontoVenda().signum() > 0) {
-            linha(b, null, "Desconto na venda", "-" + r(v.descontoVenda()));
+            c.linha("Desconto na venda", "-" + reais(v.descontoVenda()));
         }
-        linha(b, "total", "TOTAL", r(v.total()));
-        b.append("<hr>");
+        c.total("TOTAL", reais(v.total())).separador();
         for (VendaResponse.PagamentoFeito p : v.pagamentos()) {
-            linha(b, null, nomeForma(p.forma().name()), r(p.valorRecebido()));
+            c.linha(nomeForma(p.forma()), reais(p.valorRecebido()));
         }
         if (v.troco().signum() > 0) {
-            linha(b, null, "Troco", r(v.troco()));
+            c.linha("Troco", reais(v.troco()));
         }
         if (v.valorDevolvido().signum() > 0) {
-            b.append("<hr>");
-            linha(b, null, "Devolvido ao cliente", r(v.valorDevolvido()));
+            c.separador().linha("Devolvido ao cliente", reais(v.valorDevolvido()));
         }
-        b.append("<hr><div class=\"aviso\">").append(e(SEM_VALOR_FISCAL)).append("</div>");
-        b.append("</body></html>");
-        return b.toString();
+        c.separador().aviso(Cupom.SEM_VALOR_FISCAL).centro(NAO_SUBSTITUI_NOTA);
+        return c.html("Venda " + v.numero());
     }
 
-    private static void linha(StringBuilder b, String classe, String rotulo, String valor) {
-        b.append("<div class=\"linha").append(classe == null ? "" : " " + classe).append("\"><span>")
-                .append(e(rotulo)).append("</span><span>").append(e(valor)).append("</span></div>");
-    }
-
-    private static String nomeForma(String forma) {
+    static String nomeForma(FormaPagamento forma) {
         return switch (forma) {
-            case "DINHEIRO" -> "Dinheiro";
-            case "PIX" -> "Pix";
-            case "DEBITO" -> "Cartão de débito";
-            case "CREDITO" -> "Cartão de crédito";
-            default -> forma;
+            case DINHEIRO -> "Dinheiro";
+            case PIX -> "Pix";
+            case DEBITO -> "Cartão de débito";
+            case CREDITO -> "Cartão de crédito";
         };
-    }
-
-    /** R$ no formato brasileiro (1.234,56). */
-    static String r(BigDecimal valor) {
-        return NumberFormat.getCurrencyInstance(PT_BR).format(valor).replace(' ', ' ');
-    }
-
-    private static String e(String texto) {
-        return HtmlUtils.htmlEscape(texto == null ? "" : texto, "UTF-8");
     }
 }

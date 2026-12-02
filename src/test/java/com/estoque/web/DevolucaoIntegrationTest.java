@@ -440,7 +440,9 @@ class DevolucaoIntegrationTest extends IntegrationTestBase {
                 .andExpect(content().string(containsString("R$ 9,00"))) // total: 10 - 0,50 - 0,50 (10%, no limite)
                 .andExpect(content().string(containsString("Troco")))
                 .andExpect(content().string(containsString("R$ 1,00")))
+                .andExpect(content().string(containsString("SEM VALOR FISCAL")))
                 .andExpect(content().string(containsString("não possui valor fiscal")))
+                .andExpect(content().string(containsString("@page { size: 80mm ")))
                 .andExpect(content().string(not(containsString("VENDA CANCELADA"))));
 
         cancelar(id, ADMIN, "{\"motivo\":\"Erro\"}").andExpect(status().isOk());
