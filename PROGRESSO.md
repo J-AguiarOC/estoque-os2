@@ -260,11 +260,61 @@ Preparação (uma vez): `mvn spring-boot:run` e, em outro terminal, `cd frontend
   - `precoCusto` fica fora da lista, porque ordenar por ele revelaria a ordem dos custos a VENDAS e CAIXA.
 - Teste: `PaginacaoIntegrationTest` (8 testes). Antes da correção, 7 falhavam. Testes: backend 224, sem falhas.
 
+### 5C. Telas de gestão (concluído em 2026-12-02; plano aprovado)
+
+| Commit | O que mudou |
+|--------|-------------|
+| `9cf474d` | `GET /api/vendas` (histórico): filtros de período em dias inteiros (`de`/`ate`), `status`, `numero`, `caixaId` e `operador`; mais recentes primeiro, sort ignorado. O CAIXA recebe só as próprias vendas, qualquer que seja o operador pedido (como em `CaixaService.listar`). Linha = `VendaResumo`. Teste: `HistoricoVendasIntegrationTest`. |
+| `38424a7` | Produtos: `?inativos=true` na lista e `POST /api/produtos/{id}/reativar` (ADMIN e ESTOQUE, pela regra de escrita de produtos). |
+| `54f347e` | **V9** `clientes` + `/api/clientes` (CRUD, inativar = DELETE, reativar). Nome obrigatório; CPF/CNPJ, telefone e e-mail opcionais (LGPD). `model/Documento` confere os verificadores, inclusive do **CNPJ alfanumérico** (válido desde 07/2026), e guarda sem pontuação; repetido dá 409. Busca por parte do nome ou começo do documento. Testes: `DocumentoTest`, `ClienteIntegrationTest`. |
+| `bf97165` | Frontend, base: API e tipos; `Pagina` no formato `page.totalElements`; permissões (tela de clientes e ações novas); `Dialogo`, `Paginacao`, `Campo`, `useConsulta`, `useEnvio`, `useAtraso`; `util/documento` (espelho do `Documento.java`). |
+| `e44e0c7` | Telas de produtos, clientes, caixa e vendas. |
+
+Permissões de clientes (aprovadas): buscar e cadastrar ADMIN, VENDAS e CAIXA; alterar ADMIN e VENDAS; inativar e reativar só ADMIN; ESTOQUE não acessa.
+
+Como as telas funcionam (esconder botão é só conforto; a API barra por perfil):
+- **Produtos**: busca com atraso de 300 ms, paginada. ADMIN e ESTOQUE têm cadastro e edição (com código de barras e unidade), entrada e saída manual, inativar (422 se houver estoque) e reativar ("Mostrar inativos"). VENDAS só consulta, sem a coluna de custo. Todos veem o histórico (kardex); valores só para quem vê custo.
+- **Clientes**: o balcão busca e cadastra. VENDAS e ADMIN editam; só o ADMIN inativa e reativa. CPF/CNPJ conferido na tela antes de enviar.
+- **Caixa**:
+  - sem caixa aberto, reaproveita o `AbrirCaixa` da venda;
+  - com caixa aberto: resumo (fundo, suprimentos, sangrias), Suprimento, Sangria e Fechar;
+  - o fechamento é cego (só o contado, por forma); depois mostra esperado × contado com "sobra/falta/confere" e "Abrir novo caixa";
+  - ADMIN e VENDAS veem também a lista de todos os caixas; o ADMIN pode operar e fechar o caixa de outro.
+- **Vendas**:
+  - começa nas vendas de hoje; filtra por período, número, situação e operador (este só para ADMIN e VENDAS);
+  - "Ver as vendas deste caixa" chega com `?caixa=`;
+  - o detalhe mostra itens, pagamentos e devoluções e reimprime o comprovante (`comprovante.ts` da venda);
+  - Cancelar e Devolver só aparecem para o ADMIN, com motivo obrigatório;
+  - na devolução de venda paga em mais de uma forma, aparecem os campos de reembolso por forma.
+
+Testes: backend 260, sem falhas (eram 224). Frontend 128, sem falhas (eram 90).
+
+Conferido num Chrome 158 headless, dirigido pelo protocolo de depuração, com o backend em dev e os dados de `scripts/dados-demo.sh`:
+- o caixa1 abre o caixa pela tela e conclui 10 vendas só pelo teclado;
+- suprimento; sangria acima do dinheiro recusada, depois aceita;
+- o fechamento cego confere com a conta à mão (100 + 23,75 + 20 − 50 = 93,75 em dinheiro);
+- o histórico mostra só as vendas do caixa1, sem Cancelar;
+- como admin, devolução parcial, depois cancelamento; o estoque volta;
+- o VENDAS não vê custo nem botões de edição; o ESTOQUE não tem Clientes.
+
+Os valores do "Teste com operador" (abaixo) também foram conferidos na API.
+
+Corrigido durante o teste: o Esc não fechava o diálogo quando o botão com foco sumia (depois de confirmar um cancelamento). Agora o Esc é ouvido na janela inteira, e só o diálogo de cima fecha.
+
+**Critério de pronto ("um operador conclui 10 vendas de teste sem ajuda")**: depende de uma pessoa. O roteiro está em `docs/demo-pdv.html`, seção "Teste com operador": 10 vendas lidas como pedidos de cliente, com totais, trocos e o fechamento esperado. As cenas 9 e 10 do roteiro já usam as telas novas, sem Swagger.
+
+### Decisões (2026-12-02)
+- **Cliente na venda** (escopo 4.2) fica para depois: não entra no critério das 10 vendas e mexe na `VendaService`.
+- **Produtos inativos** aparecem só com `inativos=true`. Ver um inativo não revela nada sensível, então a API não restringe o parâmetro por perfil; a tela mostra a opção só para ADMIN e ESTOQUE.
+- **Histórico sem total do período**: os totais por período e forma são os relatórios de vendas da etapa 6.
+- **Confirmar inativação** com `window.confirm`: simples e acessível pelo teclado.
+
 ### Pendências
-- 5C: telas de gestão (produtos com o campo de código de barras, caixa com sangria/suprimento/fechamento, histórico de vendas). A tela de clientes depende de `/api/clientes`, que ainda não existe.
-- Cliente na venda (escopo 4.2): depende de `/api/clientes`.
-- A V8 foi testada só no H2 (`MigracaoV8Test` aceita `-Dmigracao.url=jdbc:postgresql://...`). Rodar contra um PostgreSQL descartável antes do deploy, junto com V5–V7.
+- Rodar o "Teste com operador" com alguém que não acompanhou o desenvolvimento (critério de pronto da etapa 5).
+- Cliente na venda (escopo 4.2): a API de clientes já existe; falta `cliente_id` na venda e o atalho na tela de venda.
+- As mensagens de algumas regras do backend mostram número cru ("Sangria de 5000.00 maior que o dinheiro em caixa", "500,000 UN"). Formatar no padrão da tela.
+- A V8 e a V9 foram testadas só no H2 (`MigracaoV8Test` aceita `-Dmigracao.url=jdbc:postgresql://...`). Rodar contra um PostgreSQL descartável antes do deploy, junto com V5–V7. Também conferir no PostgreSQL os filtros opcionais (`:param is null`) do histórico de vendas.
 - Testar com o leitor e a impressora reais da loja (escopo, seção 10). Leitores costumam vir configurados para mandar Enter no fim; se o da loja mandar Tab, reconfigurar o leitor.
 
 ## Próximo passo
-Rodar o roteiro manual acima. Depois, a 5C (telas de gestão) nesta branch.
+Rodar o "Teste com operador" de `docs/demo-pdv.html`. Ajustar a tela onde houver pedido de ajuda e repetir com outra pessoa. Depois, a etapa 6 (relatórios de vendas).

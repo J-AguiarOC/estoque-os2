@@ -94,7 +94,7 @@ footer{color:var(--muted);font-size:14px}
     <div class="fatos">
       <div class="fato"><strong>6</strong><span>produtos, 5 com código</span></div>
       <div class="fato"><strong>10</strong><span>cenas, cerca de 20 min</span></div>
-      <div class="fato"><strong>6 de 7</strong><span>cenários de aceite na tela ou no Swagger</span></div>
+      <div class="fato"><strong>6 de 7</strong><span>cenários de aceite na tela</span></div>
     </div>
   </div>
 </section>
@@ -159,7 +159,7 @@ footer{color:var(--muted);font-size:14px}
       <div class="passo"><b class="n">2</b><h3>Dados de demonstração</h3>
         <div><p>Em outro terminal (Git Bash). Cria os 6 produtos com estoque e o operador <code>caixa1</code>; rodar de novo não duplica.</p><pre>bash scripts/dados-demo.sh</pre></div></div>
       <div class="passo"><b class="n">3</b><h3>Interface</h3>
-        <div><p>Abra <code>http://localhost:5173</code>. Para as cenas 8 a 10, deixe o Swagger aberto em <code>http://localhost:8080/swagger-ui.html</code> e clique em Authorize com o admin.</p><pre>cd frontend
+        <div><p>Abra <code>http://localhost:5173</code>. Só a auditoria (cenas 8 e 10) ainda não tem tela: para ela, deixe o Swagger aberto em <code>http://localhost:8080/swagger-ui.html</code> e clique em Authorize com o admin.</p><pre>cd frontend
 npm run dev</pre>
         <p class="nota">No Swagger, cada rota pede <b>Try it out</b> e <b>Execute</b>; o resultado sai em <b>Server response</b> (o “Example Value” é só o modelo). Nas listas, <code>page</code>, <code>size</code> e <code>sort</code> são opcionais e podem ficar em branco.</p></div></div>
       <div class="passo"><b class="n">4</b><h3>Usuários</h3>
@@ -183,7 +183,7 @@ npm run dev</pre>
       <header><span class="num">Cena 1</span><h3>Entrar e abrir o caixa</h3><span class="tag">base para as próximas</span>
         <label class="feito"><input type="checkbox" value="1"> feito</label></header>
       <div><ol><li>Entre como <code>caixa1</code> / <code>Balcao2026x</code>.</li><li>A tela de venda pede o fundo de troco: digite <span class="valor">100,00</span> e clique em Abrir caixa.</li></ol></div>
-      <div class="confira"><h4>Confira</h4><ul><li>Aparece “Caixa nº 1 · aberto em …” com o nome do operador.</li><li>O cursor já está no campo de código; o menu tem só Venda, Caixa e Vendas.</li></ul></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Aparece “Caixa nº 1 · aberto em …” com o nome do operador.</li><li>O cursor já está no campo de código; o menu tem só Venda, Caixa, Vendas e Clientes.</li></ul></div>
     </article>
     <article class="cena" id="cena-2">
       <header><span class="num">Cena 2</span><h3>Venda com 3 itens e pagamento misto</h3><span class="tag">cenário 1</span>
@@ -228,21 +228,16 @@ npm run dev</pre>
       <div class="confira"><h4>Confira</h4><ul><li>Subtotal R$ 15,00, desconto R$ 3,00, total <span class="valor">R$ 12,00</span>, troco <span class="valor">R$ 8,00</span>, “Venda nº 5”.</li><li>Em Responses, no bloco <b>Server response</b> (o “Example Value” é só o modelo): PRECO_MANUAL_VENDA (precoUnitario 1.90 → 1.50) e DESCONTO_ACIMA_LIMITE (limite 10% → 20.00%), os dois com usuário admin.</li></ul></div>
     </article>
     <article class="cena" id="cena-9">
-      <header><span class="num">Cena 9</span><h3>Fechamento do caixa do caixa1</h3><span class="tag">cenário 6 · Swagger</span>
+      <header><span class="num">Cena 9</span><h3>Fechamento do caixa do caixa1</h3><span class="tag">cenário 6</span>
         <label class="feito"><input type="checkbox" value="9"> feito</label></header>
-      <div><ol><li>No Swagger (como admin): <b>GET /api/caixas</b> → Try it out → status <code>ABERTO</code> e operador <code>caixa1</code> → Execute. O caixa do caixa1 é o <code>id</code> 1.</li><li><b>POST /api/caixas/{id}/fechar</b> com id 1 e o corpo abaixo (dinheiro contado de propósito com R$ 2,48 a menos):<pre>{"contagens":[
- {"forma":"DINHEIRO","valorContado":110.00},
- {"forma":"DEBITO","valorContado":10.00},
- {"forma":"PIX","valorContado":60.72},
- {"forma":"CREDITO","valorContado":12.70}],
- "observacao":"Demonstração"}</pre></li></ol></div>
-      <div class="confira"><h4>Confira</h4><ul><li>Total esperado <span class="valor">R$ 195,90</span>, contado <span class="valor">R$ 193,42</span>, diferença <span class="valor">−R$ 2,48</span>, toda no dinheiro.</li><li>Por forma, veja a tabela “Fechamento esperado” abaixo.</li></ul></div>
+      <div><ol><li>Saia e entre como <code>caixa1</code>. Menu <b>Caixa</b>.</li><li>Clique em <b>Fechar caixa</b>. A janela pede só o contado, sem mostrar o esperado (fechamento cego).</li><li>Informe Dinheiro <span class="valor">110,00</span> (de propósito R$ 2,48 a menos), PIX <span class="valor">60,72</span>, Débito <span class="valor">10,00</span>, Crédito <span class="valor">12,70</span> e a observação Demonstração. Clique em Fechar caixa.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Total esperado <span class="valor">R$ 195,90</span>, contado <span class="valor">R$ 193,42</span>, <span class="valor">falta de R$ 2,48</span>, toda no dinheiro; as outras formas “confere”.</li><li>Por forma, veja a tabela “Fechamento esperado” abaixo.</li></ul></div>
     </article>
     <article class="cena" id="cena-10">
-      <header><span class="num">Cena 10</span><h3>Cancelamento pelo ADMIN</h3><span class="tag">cenário 4 · Swagger</span>
+      <header><span class="num">Cena 10</span><h3>Cancelamento pelo ADMIN</h3><span class="tag">cenário 4</span>
         <label class="feito"><input type="checkbox" value="10"> feito</label></header>
-      <div><ol><li><b>POST /api/vendas/{id}/cancelar</b> com id 3 e o corpo <code>{"motivo":"Cliente desistiu"}</code>.</li><li><b>GET /api/produtos/{id}</b> com id 5 (FIT-18) e <b>GET /api/auditoria</b> como na cena 8.</li></ol></div>
-      <div class="confira"><h4>Confira</h4><ul><li>Venda nº 3 <span class="valor">CANCELADA</span>, R$ 19,50 devolvidos em PIX pelo caixa do admin (o do caixa1 já está fechado).</li><li>FIT-18 volta a 3 UN; a auditoria registra CANCELAMENTO_VENDA com o motivo. A venda continua no histórico.</li></ul></div>
+      <div><ol><li>Ainda como <code>caixa1</code>, menu <b>Vendas</b>: só as vendas dele aparecem, e o detalhe não tem Cancelar.</li><li>Saia e entre como <code>admin</code>. Menu <b>Vendas</b>, Nº da venda <kbd>3</kbd>, <b>Detalhes</b>.</li><li><b>Cancelar venda</b>, motivo Cliente desistiu, <b>Confirmar cancelamento</b>.</li><li>Menu <b>Produtos</b>, busque FIT-18. Opcional: <b>GET /api/auditoria</b> no Swagger, como na cena 8.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Venda nº 3 <span class="valor">cancelada</span>: “Cancelamento de R$ 19,50 … Reembolso: PIX R$ 19,50 (caixa 2)”. O reembolso sai do caixa do admin, porque o do caixa1 já está fechado.</li><li>Na lista, a venda continua, com R$ 19,50 em Devolvido. FIT-18 volta a 3 UN; a auditoria registra CANCELAMENTO_VENDA com o motivo.</li></ul></div>
     </article>
   </div>
 </section>
@@ -281,7 +276,56 @@ npm run dev</pre>
   </div>
 </section>
 
-<section class="band" id="aceite">
+<section class="band" id="operador">
+  <div class="wrap">
+    <h2>Teste com operador: 10 vendas sem ajuda</h2>
+    <p>Critério de pronto da etapa 5. Quem faz é alguém que <b>não</b> acompanhou o desenvolvimento. Entregue só o login <code>caixa1</code> / <code>Balcao2026x</code>, as etiquetas e a lista abaixo, lida como um cliente pediria. Não explique atalhos: o rodapé da tela de venda mostra cada um. O observador só anota onde a pessoa hesitou ou pediu ajuda.</p>
+    <p class="nota">Comece com o backend do zero e o script de dados rodado de novo: os totais abaixo valem para um caixa novo, com fundo de troco de R$ 100,00. Valores conferidos contra a API.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>#</th><th>O cliente pede</th><th>Paga com</th><th class="n">Total</th><th class="n">Troco</th><th>Ajudou?</th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td>(antes de tudo) Abrir o caixa com R$ 100,00 de fundo</td><td></td><td class="n"></td><td class="n"></td><td></td></tr>
+        <tr><td>1</td><td>4 parafusos PAR-14</td><td>PIX</td><td class="n">3,40</td><td class="n"></td><td></td></tr>
+        <tr><td>2</td><td>20 buchas BUC-06</td><td>Dinheiro, entrega R$ 10,00</td><td class="n">3,00</td><td class="n">7,00</td><td></td></tr>
+        <tr><td>3</td><td>3,5 m de fio FIO-25</td><td>Débito</td><td class="n">17,47</td><td class="n"></td><td></td></tr>
+        <tr><td>4</td><td>1,250 kg de prego PRG-18</td><td>PIX</td><td class="n">28,63</td><td class="n"></td><td></td></tr>
+        <tr><td>5</td><td>10 parafusos 3/8 (PAR-38, sem etiqueta)</td><td>Crédito</td><td class="n">19,00</td><td class="n"></td><td></td></tr>
+        <tr><td>6</td><td>1 fita FIT-18 e 6 parafusos PAR-14; imprimir o comprovante</td><td>Dinheiro, entrega R$ 20,00</td><td class="n">11,60</td><td class="n">8,40</td><td></td></tr>
+        <tr><td>7</td><td>5 buchas e 2 parafusos PAR-38; desiste das buchas antes de pagar</td><td>PIX</td><td class="n">3,80</td><td class="n"></td><td></td></tr>
+        <tr><td>8</td><td>50 buchas com 10% de desconto</td><td>Débito</td><td class="n">6,75</td><td class="n"></td><td></td></tr>
+        <tr><td>9</td><td>2 m de fio e 1 fita</td><td>R$ 10,00 no débito e o resto em dinheiro, entrega R$ 10,00</td><td class="n">16,48</td><td class="n">3,52</td><td></td></tr>
+        <tr><td>10</td><td>3 fitas FIT-18 (só há 1: a venda é recusada; leva a que tem)</td><td>PIX</td><td class="n">6,50</td><td class="n"></td><td></td></tr>
+        <tr><td>11</td><td>(fim do turno) Fechar o caixa contando a gaveta e os comprovantes</td><td></td><td class="n"></td><td class="n"></td><td></td></tr>
+      </tbody>
+    </table></div>
+    <div class="duas" style="margin-top:28px">
+      <div>
+        <h3>Fechamento esperado</h3>
+        <div class="scroll"><table>
+          <thead><tr><th>Forma</th><th class="n">Esperado</th></tr></thead>
+          <tbody>
+            <tr><td>Dinheiro <span class="nota">100,00 de fundo + vendas 2, 6 e 9</span></td><td class="n">121,08</td></tr>
+            <tr><td>PIX <span class="nota">vendas 1, 4, 7 e 10</span></td><td class="n">42,33</td></tr>
+            <tr><td>Débito <span class="nota">vendas 3, 8 e 9</span></td><td class="n">34,22</td></tr>
+            <tr><td>Crédito <span class="nota">venda 5</span></td><td class="n">19,00</td></tr>
+            <tr><th>Total</th><th class="n">216,63</th></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div>
+        <h3>Pronto quando</h3>
+        <ul>
+          <li>As 10 vendas saem com os totais e trocos da tabela, numeradas de 1 a 10.</li>
+          <li>O caixa fecha com a conferência acima; diferença só se a contagem real diferir.</li>
+          <li>A coluna “Ajudou?” fica vazia. Cada ajuda anotada vira um ajuste de tela, e o teste se repete com outra pessoa.</li>
+        </ul>
+        <p class="nota">Estoque no fim: PAR-14 190 UN, BUC-06 430 UN, FIO-25 94,5 M, PRG-18 13,75 KG, FIT-18 0 UN, PAR-38 88 UN.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band cinza" id="aceite">
   <div class="wrap">
     <h2>Cenários de aceite do escopo</h2>
     <div class="scroll"><table>
@@ -290,16 +334,16 @@ npm run dev</pre>
         <tr><td>1. Venda com 3 itens e pagamento misto finaliza, baixa o estoque e imprime o comprovante</td><td>Cena 2</td></tr>
         <tr><td>2. Venda acima do estoque é recusada e nada é baixado</td><td>Cena 4</td></tr>
         <tr><td>3. Duas vendas simultâneas do último item: só uma conclui</td><td>Teste automático (<code>CenariosAceiteIntegrationTest</code>, 5 caixas ao mesmo tempo); não dá para reproduzir à mão</td></tr>
-        <tr><td>4. Cancelamento pelo ADMIN devolve o estoque e fica no histórico</td><td>Cena 10 (Swagger; a tela de vendas chega na etapa 5C)</td></tr>
+        <tr><td>4. Cancelamento pelo ADMIN devolve o estoque e fica no histórico</td><td>Cena 10</td></tr>
         <tr><td>5. O CAIXA não cancela venda, não altera preço nem vê o custo</td><td>Cenas 6 e 8</td></tr>
-        <tr><td>6. O fechamento mostra esperado, contado e diferença</td><td>Cena 9 (Swagger; a tela de caixa chega na etapa 5C)</td></tr>
+        <tr><td>6. O fechamento mostra esperado, contado e diferença</td><td>Cena 9</td></tr>
         <tr><td>7. Duplo clique em Finalizar não gera duas vendas</td><td>Cena 3</td></tr>
       </tbody>
     </table></div>
   </div>
 </section>
 
-<footer class="band cinza">
+<footer class="band">
   <div class="wrap">Dados fictícios de demonstração, só para dev e homologação. Para recomeçar, reinicie o backend e rode o script de novo. O comprovante impresso não tem valor fiscal.</div>
 </footer>
 
