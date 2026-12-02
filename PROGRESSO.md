@@ -240,6 +240,18 @@ Preparação (uma vez): `mvn spring-boot:run` e, em outro terminal, `cd frontend
 12. **F5 no meio da venda**: os itens continuam. Sair (ou 30 min parado) apaga o rascunho.
 13. **ADMIN**: entre como admin e abra o caixa dele. O preço é editável (campo amarelo quando difere) e o desconto acima de 10% passa.
 
+### Correção: teclado travado depois de imprimir o comprovante (2026-12-02)
+- **Sintoma** (cena 2 do roteiro): depois da impressão, a tela ficava em "Abrindo impressão…", o Esc não fechava o aviso e o F4 não abria o pagamento.
+- **Causa**:
+  - `imprimirHtml` dava foco à janela do iframe do comprovante, e daí em diante o teclado ia para o iframe, não para a tela.
+  - A promessa só terminava com o `afterprint` (que nem todo navegador envia) ou depois de 60 s.
+- **Correção**:
+  - o foco não sai da tela, e se o navegador o deixar no iframe, ele é devolvido;
+  - a impressão termina quando `print()` volta;
+  - o iframe sai no `afterprint` ou em 60 s;
+  - um comprovante que não carrega desiste em 10 s.
+- Teste: `comprovante.test.ts` falhou antes da correção (4 de 6) e passa depois. Também conferido num Chrome 158 headless dirigido pelo protocolo de depuração, com Esc, clique em "Nova venda" e F4 depois da impressão.
+
 ### Pendências
 - 5C: telas de gestão (produtos com o campo de código de barras, caixa com sangria/suprimento/fechamento, histórico de vendas). A tela de clientes depende de `/api/clientes`, que ainda não existe.
 - Cliente na venda (escopo 4.2): depende de `/api/clientes`.
