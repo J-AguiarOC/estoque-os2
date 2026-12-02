@@ -2,6 +2,12 @@ package com.estoque.service;
 
 import com.estoque.dto.VendaRequest;
 import com.estoque.dto.VendaResponse;
+import com.estoque.dto.VendaResumo;
+import com.estoque.model.StatusVenda;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import com.estoque.exception.BusinessException;
 import com.estoque.exception.EstoqueInsuficienteException;
 import com.estoque.exception.CampoInvalidoException;
@@ -141,6 +147,35 @@ public class VendaService {
                         || UsuarioLogado.possui(Perfil.ADMIN) || UsuarioLogado.possui(Perfil.VENDAS))
                 .orElseThrow(() -> new NotFoundException("Venda %d não encontrada".formatted(id)));
         return VendaResponse.from(venda);
+    }
+
+    /** Filtros do histórico de vendas; todos opcionais. {@code de} e {@code ate} são dias inteiros. */
+    public record Filtro(LocalDate de, LocalDate ate, StatusVenda status, Long numero, Long caixaId,
+                         String operador) {
+    }
+
+    private static final LocalDateTime SEM_INICIO = LocalDateTime.of(1970, 1, 1, 0, 0);
+    private static final LocalDateTime SEM_FIM = LocalDateTime.of(9999, 1, 1, 0, 0);
+
+    /**
+     * Histórico, mais recentes primeiro. ADMIN e VENDAS veem todas (filtro opcional por operador); os
+     * demais, só as próprias, qualquer que seja o operador pedido.
+     */
+    @Transactional(readOnly = true)
+    public Page<VendaResumo> listar(Filtro f, Pageable pageable) {
+        if (f.de() != null && f.ate() != null && f.de().isAfter(f.ate())) {
+            throw new CampoInvalidoException("de", "A data inicial deve ser anterior ou igual à final");
+        }
+        boolean veTodas = UsuarioLogado.possui(Perfil.ADMIN) || UsuarioLogado.possui(Perfil.VENDAS);
+        String operador = veTodas ? vazioParaNulo(f.operador()) : UsuarioLogado.login();
+        LocalDateTime inicio = f.de() == null ? SEM_INICIO : f.de().atStartOfDay();
+        LocalDateTime fim = f.ate() == null ? SEM_FIM : f.ate().plusDays(1).atStartOfDay();
+        return vendas.buscar(inicio, fim, f.status(), f.numero(), f.caixaId(), operador, pageable)
+                .map(VendaResumo::from);
+    }
+
+    private static String vazioParaNulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 
     /**

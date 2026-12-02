@@ -4,6 +4,16 @@ import com.estoque.dto.CancelamentoVendaRequest;
 import com.estoque.dto.DevolucaoVendaRequest;
 import com.estoque.dto.VendaRequest;
 import com.estoque.dto.VendaResponse;
+import com.estoque.dto.VendaResumo;
+import com.estoque.model.StatusVenda;
+import com.estoque.util.Paginacao;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestParam;
+import java.time.LocalDate;
 import com.estoque.service.Comprovante;
 import com.estoque.service.DevolucaoService;
 import com.estoque.service.VendaService;
@@ -58,6 +68,24 @@ public class VendaController {
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(r.venda().id()).toUri();
         return ResponseEntity.created(location).body(r.venda());
+    }
+
+    /**
+     * Histórico de vendas, mais recentes primeiro (o sort enviado é ignorado). Período em dias inteiros
+     * ({@code de} e {@code ate} inclusive, formato 2026-12-31). O perfil CAIXA recebe só as próprias vendas;
+     * o filtro {@code operador} vale para ADMIN e VENDAS.
+     */
+    @GetMapping
+    public Page<VendaResumo> listar(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @RequestParam(required = false) StatusVenda status,
+            @RequestParam(required = false) Long numero,
+            @RequestParam(required = false) Long caixaId,
+            @RequestParam(required = false) String operador,
+            @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return service.listar(new VendaService.Filtro(de, ate, status, numero, caixaId, operador),
+                Paginacao.semOrdenacao(pageable));
     }
 
     @GetMapping("/{id}")

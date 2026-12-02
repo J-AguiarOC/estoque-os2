@@ -1,13 +1,17 @@
 package com.estoque.repository;
 
+import com.estoque.model.StatusVenda;
 import com.estoque.model.Venda;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,6 +23,25 @@ public interface VendaRepository extends JpaRepository<Venda, Long> {
     @EntityGraph(attributePaths = {"operador", "itens"})
     @Query("select v from Venda v where v.id = :id")
     Optional<Venda> findDetalheById(@Param("id") Long id);
+
+    /**
+     * Histórico: filtros opcionais (nulo = todos) e período [inicio, fim) sempre preenchido pelo serviço.
+     * Mais recentes primeiro. {@code v.caixa.id} lê a chave estrangeira, sem join com caixas.
+     */
+    @EntityGraph(attributePaths = "operador")
+    @Query("""
+            select v from Venda v
+            where v.dataHora >= :inicio and v.dataHora < :fim
+              and (:status is null or v.status = :status)
+              and (:numero is null or v.numero = :numero)
+              and (:caixaId is null or v.caixa.id = :caixaId)
+              and (:operador is null or v.operador.login = :operador)
+            order by v.dataHora desc, v.id desc
+            """)
+    Page<Venda> buscar(@Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim,
+                       @Param("status") StatusVenda status, @Param("numero") Long numero,
+                       @Param("caixaId") Long caixaId, @Param("operador") String operadorLogin,
+                       Pageable pageable);
 
     /** SELECT ... FOR UPDATE: duas devoluções da mesma venda passam uma de cada vez. Sem fetch join. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
