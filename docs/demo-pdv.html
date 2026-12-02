@@ -183,13 +183,13 @@ npm run dev</pre>
       <header><span class="num">Cena 1</span><h3>Entrar e abrir o caixa</h3><span class="tag">base para as próximas</span>
         <label class="feito"><input type="checkbox" value="1"> feito</label></header>
       <div><ol><li>Entre como <code>caixa1</code> / <code>Balcao2026x</code>.</li><li>A tela de venda pede o fundo de troco: digite <span class="valor">100,00</span> e clique em Abrir caixa.</li></ol></div>
-      <div class="confira"><h4>Confira</h4><ul><li>Aparece “Caixa nº 1 · aberto em …” com o nome do operador.</li><li>O cursor já está no campo de código; o menu tem só Venda, Caixa, Vendas e Clientes.</li></ul></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Aparece “Caixa nº 1 · aberto em …” com o nome do operador.</li><li>O cursor já está no campo de código; o menu tem só Venda, Caixa, Vendas, Clientes e Relatórios.</li></ul></div>
     </article>
     <article class="cena" id="cena-2">
       <header><span class="num">Cena 2</span><h3>Venda com 3 itens e pagamento misto</h3><span class="tag">cenário 1</span>
         <label class="feito"><input type="checkbox" value="2"> feito</label></header>
       <div><ol><li>Leia a etiqueta PAR-14 duas vezes: a mesma linha passa a 2 UN.</li><li><kbd>F3</kbd>, digite 10, <kbd>Enter</kbd>.</li><li>Digite <kbd>10*</kbd> e leia BUC-06.</li><li>Digite <kbd>2,5*</kbd> e leia FIO-25 (vendido por metro).</li><li><kbd>F4</kbd>, tecle <kbd>3</kbd> (Débito), troque o valor por 10,00 e <kbd>Enter</kbd>.</li><li>Tecle <kbd>1</kbd> (Dinheiro), digite 20,00, <kbd>Enter</kbd>. <kbd>Enter</kbd> de novo finaliza.</li><li>No aviso verde, <kbd>Enter</kbd> abre a impressão do comprovante.</li></ol></div>
-      <div class="confira"><h4>Confira</h4><ul><li>Subtotal <span class="valor">R$ 22,48</span>: 8,50 + 1,50 + 12,48 (2,5 × 4,99 = 12,475, arredondado para cima).</li><li>Pago <span class="valor">R$ 30,00</span>, falta 0, troco <span class="valor">R$ 7,52</span>.</li><li>“Venda nº 1 concluída · Troco R$ 7,52”.</li><li>Comprovante de 80 mm com itens, formas de pagamento, troco e “Este comprovante não possui valor fiscal.”</li></ul></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Subtotal <span class="valor">R$ 22,48</span>: 8,50 + 1,50 + 12,48 (2,5 × 4,99 = 12,475, arredondado para cima).</li><li>Pago <span class="valor">R$ 30,00</span>, falta 0, troco <span class="valor">R$ 7,52</span>.</li><li>“Venda nº 1 concluída · Troco R$ 7,52”.</li><li>Comprovante de 80 mm, numa página só, com “SEM VALOR FISCAL” no topo e no rodapé, itens, formas de pagamento, troco e “Este comprovante não possui valor fiscal e não substitui a nota fiscal.”</li></ul></div>
     </article>
     <article class="cena" id="cena-3">
       <header><span class="num">Cena 3</span><h3>Busca, cancelar item e duplo Enter</h3><span class="tag">cenário 7</span>
@@ -213,7 +213,7 @@ npm run dev</pre>
       <header><span class="num">Cena 6</span><h3>O que o CAIXA não pode</h3><span class="tag">cenário 5</span>
         <label class="feito"><input type="checkbox" value="6"> feito</label></header>
       <div><ol><li>Leia BUC-06 e olhe a coluna Preço e o menu. Deixe o item na lista para a próxima cena.</li></ol></div>
-      <div class="confira"><h4>Confira</h4><ul><li>O preço aparece como texto, sem campo para editar; quantidade e desconto são editáveis.</li><li>Nenhuma tela mostra preço de custo; não há menu de produtos, usuários nem relatórios.</li><li>A API também barra: preço manual do CAIXA dá 422 “Só o ADMIN altera o preço de venda”.</li></ul></div>
+      <div class="confira"><h4>Confira</h4><ul><li>O preço aparece como texto, sem campo para editar; quantidade e desconto são editáveis.</li><li>Nenhuma tela mostra preço de custo; não há menu de produtos nem de usuários. Em Relatórios, só as abas de vendas, com os dados dele.</li><li>A API também barra: preço manual do CAIXA dá 422 “Só o ADMIN altera o preço de venda”.</li></ul></div>
     </article>
     <article class="cena" id="cena-7">
       <header><span class="num">Cena 7</span><h3>F5 no meio da venda</h3><span class="tag">rascunho</span>
@@ -230,14 +230,20 @@ npm run dev</pre>
     <article class="cena" id="cena-9">
       <header><span class="num">Cena 9</span><h3>Fechamento do caixa do caixa1</h3><span class="tag">cenário 6</span>
         <label class="feito"><input type="checkbox" value="9"> feito</label></header>
-      <div><ol><li>Saia e entre como <code>caixa1</code>. Menu <b>Caixa</b>.</li><li>Clique em <b>Fechar caixa</b>. A janela pede só o contado, sem mostrar o esperado (fechamento cego).</li><li>Informe Dinheiro <span class="valor">110,00</span> (de propósito R$ 2,48 a menos), PIX <span class="valor">60,72</span>, Débito <span class="valor">10,00</span>, Crédito <span class="valor">12,70</span> e a observação Demonstração. Clique em Fechar caixa.</li></ol></div>
-      <div class="confira"><h4>Confira</h4><ul><li>Total esperado <span class="valor">R$ 195,90</span>, contado <span class="valor">R$ 193,42</span>, <span class="valor">falta de R$ 2,48</span>, toda no dinheiro; as outras formas “confere”.</li><li>Por forma, veja a tabela “Fechamento esperado” abaixo.</li></ul></div>
+      <div><ol><li>Saia e entre como <code>caixa1</code>. Menu <b>Caixa</b>.</li><li>Clique em <b>Fechar caixa</b>. A janela pede só o contado, sem mostrar o esperado (fechamento cego).</li><li>Informe Dinheiro <span class="valor">110,00</span> (de propósito R$ 2,48 a menos), PIX <span class="valor">60,72</span>, Débito <span class="valor">10,00</span>, Crédito <span class="valor">12,70</span> e a observação Demonstração. Clique em Fechar caixa.</li><li>Clique em <b>Imprimir fechamento</b>.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>Total esperado <span class="valor">R$ 195,90</span>, contado <span class="valor">R$ 193,42</span>, <span class="valor">falta de R$ 2,48</span>, toda no dinheiro; as outras formas “confere”.</li><li>Por forma, veja a tabela “Fechamento esperado” abaixo.</li><li>O cupom de 80 mm mostra a conta do dinheiro (fundo + vendas − reembolsos + suprimentos − sangrias = esperado), o contado, “falta R$ 2,48”, linhas para assinatura e “SEM VALOR FISCAL”.</li></ul></div>
     </article>
     <article class="cena" id="cena-10">
       <header><span class="num">Cena 10</span><h3>Cancelamento pelo ADMIN</h3><span class="tag">cenário 4</span>
         <label class="feito"><input type="checkbox" value="10"> feito</label></header>
       <div><ol><li>Ainda como <code>caixa1</code>, menu <b>Vendas</b>: só as vendas dele aparecem, e o detalhe não tem Cancelar.</li><li>Saia e entre como <code>admin</code>. Menu <b>Vendas</b>, Nº da venda <kbd>3</kbd>, <b>Detalhes</b>.</li><li><b>Cancelar venda</b>, motivo Cliente desistiu, <b>Confirmar cancelamento</b>.</li><li>Menu <b>Produtos</b>, busque FIT-18. Opcional: <b>GET /api/auditoria</b> no Swagger, como na cena 8.</li></ol></div>
       <div class="confira"><h4>Confira</h4><ul><li>Venda nº 3 <span class="valor">cancelada</span>: “Cancelamento de R$ 19,50 … Reembolso: PIX R$ 19,50 (caixa 2)”. O reembolso sai do caixa do admin, porque o do caixa1 já está fechado.</li><li>Na lista, a venda continua, com R$ 19,50 em Devolvido. FIT-18 volta a 3 UN; a auditoria registra CANCELAMENTO_VENDA com o motivo.</li></ul></div>
+    </article>
+    <article class="cena" id="cena-11">
+      <header><span class="num">Cena 11</span><h3>Relatórios do dia</h3><span class="tag">escopo 4.6</span>
+        <label class="feito"><input type="checkbox" value="11"> feito</label></header>
+      <div><ol><li>Ainda como <code>admin</code>, menu <b>Relatórios</b>. O período começa em Hoje.</li><li>Aba <b>Vendas</b>: veja os totais e a tabela por forma. Clique em <b>Exportar CSV</b> da tabela por forma e abra no Excel.</li><li>Aba <b>Cancelamentos e devoluções</b>.</li><li>Aba <b>Fechamentos de caixa</b>: <b>Imprimir</b> na linha do caixa 1.</li><li>Saia e entre como <code>caixa1</code>, menu <b>Relatórios</b>.</li></ol></div>
+      <div class="confira"><h4>Confira</h4><ul><li>5 vendas, vendido <span class="valor">R$ 107,90</span>, devolvido <span class="valor">R$ 19,50</span> (o cancelamento da venda 3 conta hoje, o dia em que foi feito), líquido <span class="valor">R$ 88,40</span>.</li><li>Por forma: Dinheiro 24,48 (12,48 do caixa1 + 12,00 do admin); Débito 10,00; Crédito 12,70; PIX recebido 60,72, reembolsado 19,50, líquido 41,22. O CSV abre com acentos e vírgula decimal.</li><li>Um cancelamento: venda nº 3, R$ 19,50, reembolso PIX pelo caixa 2.</li><li>Fechamentos: só o caixa 1 (o do admin ainda está aberto), falta de R$ 2,48; o cupom é o mesmo da cena 9.</li><li>Como caixa1: sem abas de estoque nem campo de operador, com o aviso “somente os seus dados”.</li></ul></div>
     </article>
   </div>
 </section>

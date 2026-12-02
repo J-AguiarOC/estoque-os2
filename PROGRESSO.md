@@ -316,5 +316,41 @@ Corrigido durante o teste: o Esc não fechava o diálogo quando o botão com foc
 - A V8 e a V9 foram testadas só no H2 (`MigracaoV8Test` aceita `-Dmigracao.url=jdbc:postgresql://...`). Rodar contra um PostgreSQL descartável antes do deploy, junto com V5–V7. Também conferir no PostgreSQL os filtros opcionais (`:param is null`) do histórico de vendas.
 - Testar com o leitor e a impressora reais da loja (escopo, seção 10). Leitores costumam vir configurados para mandar Enter no fim; se o da loja mandar Tab, reconfigurar o leitor.
 
+## Etapa 6: Relatórios e comprovante (concluída em 2026-12-02, branch `etapa5/interface`; plano aprovado)
+
+Pedido: relatórios da seção 4.6 do escopo (API, tela e CSV) e comprovante não fiscal de 80 mm pela impressão do navegador, com "Sem valor fiscal". Pronto quando o fechamento de caixa confere com a contagem física no teste.
+
+| Commit | O que mudou |
+|--------|-------------|
+| `4cf528b` | `service/Cupom`: monta cupons de 80 mm (texto escapado, 37 colunas). O comprovante de venda passa a usar o `Cupom`, com "SEM VALOR FISCAL" no topo e no rodapé. |
+| `c05f94a` | `/api/relatorios/vendas/{periodo,formas,operadores,produtos,devolucoes,caixas}` com `de`, `ate` e `operador`, cada um também em `/csv` (util `Csv`). `util/Rateio` sai da `Venda` (maior resto) e serve ao rateio do desconto por produto. Testes: `RelatorioVendasIntegrationTest`, `VendasPorProdutoTest`. |
+| `74ec19f` | `GET /api/caixas/{id}/comprovante`: cupom do fechamento (`ComprovanteFechamento`), só de caixa fechado (422 aberto; 404 caixa alheio para o CAIXA). Teste do critério: `FechamentoCaixaIntegrationTest`. |
+| `79cf4b3` | Curva ABC: consumo = saídas − devoluções de venda (antes, uma venda devolvida contava como consumo). |
+| `f4e11a5` | Tela Relatórios (abas por perfil, período com atalhos, CSV, Imprimir em cada fechamento) e "Imprimir fechamento" na tela Caixa. |
+
+Regras:
+- **Data do evento**: a venda conta na data da venda; o cancelamento e a devolução, no dia em que foram feitos (o mês fechado não muda depois). Por isso todos os relatórios fecham entre si: Σ por forma = Σ por dia = Σ por operador = Σ por produto = vendido − devolvido.
+- Por forma, o dinheiro conta o recebido sem o troco; reembolsos saem da forma em que foram pagos.
+- Por produto, o valor é o líquido do item com o desconto da venda rateado (a mesma conta da devolução).
+- Fechamentos: só caixas fechados no período (data do fechamento). Esperado, contado e diferença por forma vêm da conferência gravada no fechamento.
+- Período vazio = hoje; `de` depois de `ate` = 400.
+
+**Critério de pronto**: `FechamentoCaixaIntegrationTest.fechamentoConfereComAContagemFisica`. Um turno com fundo de 150, cinco vendas, suprimento, sangria, uma devolução em dinheiro e um cancelamento no débito. A gaveta é contada cédula por cédula (100 + 20 + 10 + 2×2 + 1 = 135,00), o caixa fecha com diferença zero, e o relatório por forma bate com o esperado do caixa. Outro teste conta 5,00 a menos e o cupom mostra "falta R$ 5,00".
+
+### Decisões (aprovadas em 2026-12-02)
+- **CAIXA vê os relatórios de vendas**, só com os próprios dados: o serviço força o operador para o login dele, qualquer que seja o pedido. A tela esconde o campo de operador e as abas de estoque.
+- **Abas de estoque na mesma tela**: baixo estoque (ADMIN, ESTOQUE, VENDAS), valor do estoque e Curva ABC (ADMIN, ESTOQUE).
+- **Altura da página calculada**: o Chrome ignora `@page { size: 80mm auto }` (CSS inválido) e imprime em Carta. O cupom estima a altura pelas linhas e grava `size: 80mm Nmm`. Conferido imprimindo em PDF com o Chrome headless: 1 página de 80 mm com 1 item, com 25 itens e no fechamento.
+- **Curva ABC** corrigida num commit separado.
+
+Testes: backend 285, sem falhas, 1 ignorado (eram 260). Frontend 140, sem falhas (eram 128).
+
+`docs/demo-pdv.html`: a cena 9 imprime o fechamento, a cena 11 passa pelos relatórios, e as cenas 1 e 6 citam o menu Relatórios do CAIXA. Os valores da cena 11 foram calculados à mão a partir das cenas anteriores; conferir na próxima demonstração.
+
+### Pendências
+- As consultas novas (`cast(... as LocalDate)`, `CASE` na Curva ABC) rodaram só no H2. Conferir num PostgreSQL descartável junto com as V5–V9.
+- Imprimir o cupom na impressora térmica real da loja: a altura é estimada, e o driver pode ter margens próprias.
+- A tela de relatórios não foi aberta num navegador nesta etapa (só `tsc`, testes e build). Passar por ela na próxima demonstração.
+
 ## Próximo passo
-Rodar o "Teste com operador" de `docs/demo-pdv.html`. Ajustar a tela onde houver pedido de ajuda e repetir com outra pessoa. Depois, a etapa 6 (relatórios de vendas).
+Rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real. Depois, seguir o roteiro de etapas.
