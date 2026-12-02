@@ -98,8 +98,12 @@ public class CaixaService {
 
     @Transactional(readOnly = true)
     public CaixaResponse buscar(Long id) {
-        Caixa caixa = caixas.findDetalheById(id).filter(this::podeConsultar).orElseThrow(() -> naoEncontrado(id));
-        return CaixaResponse.from(caixa);
+        return CaixaResponse.from(consultavel(id));
+    }
+
+    /** O caixa, se quem está logado pode consultá-lo; senão 404. Use dentro de uma transação. */
+    Caixa consultavel(Long id) {
+        return caixas.findDetalheById(id).filter(this::podeConsultar).orElseThrow(() -> naoEncontrado(id));
     }
 
     /** O caixa aberto de quem está logado (a tela de venda começa por aqui). */

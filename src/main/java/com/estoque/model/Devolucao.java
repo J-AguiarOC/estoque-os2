@@ -95,6 +95,7 @@ public class Devolucao {
     }
 
     public Long getId() { return id; }
+    public Venda getVenda() { return venda; }
     public Caixa getCaixa() { return caixa; }
     public TipoDevolucao getTipo() { return tipo; }
     public String getMotivo() { return motivo; }

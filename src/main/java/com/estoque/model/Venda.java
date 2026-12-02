@@ -2,6 +2,7 @@ package com.estoque.model;
 
 import com.estoque.exception.BusinessException;
 import com.estoque.util.Dinheiro;
+import com.estoque.util.Rateio;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -57,8 +58,6 @@ public class Venda {
     /** Como o dinheiro volta ao cliente numa devolução. */
     public record NovoReembolso(FormaPagamento forma, BigDecimal valor) {
     }
-
-    private static final BigDecimal CENTAVO = new BigDecimal("0.01");
 
     private static final BigDecimal CEM = new BigDecimal("100");
 
@@ -367,34 +366,10 @@ public class Venda {
      * item recebe mais desconto do que vale.
      */
     public Map<ItemVenda, BigDecimal> liquidosPorItem() {
+        List<BigDecimal> partes = Rateio.proporcional(descontoVenda, itens.stream().map(ItemVenda::getTotal).toList());
         Map<ItemVenda, BigDecimal> liquidos = new LinkedHashMap<>();
-        BigDecimal base = subtotal.subtract(descontoItens);
-        if (descontoVenda.signum() == 0 || base.signum() == 0) {
-            itens.forEach(i -> liquidos.put(i, i.getTotal()));
-            return liquidos;
-        }
-        int n = itens.size();
-        BigDecimal[] parte = new BigDecimal[n];
-        BigDecimal[] resto = new BigDecimal[n];
-        BigDecimal rateado = Dinheiro.ZERO;
-        for (int k = 0; k < n; k++) {
-            BigDecimal exato = descontoVenda.multiply(itens.get(k).getTotal()).divide(base, 10, RoundingMode.DOWN);
-            parte[k] = exato.setScale(2, RoundingMode.DOWN);
-            resto[k] = exato.subtract(parte[k]);
-            rateado = rateado.add(parte[k]);
-        }
-        int centavos = descontoVenda.subtract(rateado).divide(CENTAVO, 0, RoundingMode.UNNECESSARY).intValueExact();
-        List<Integer> ordem = new ArrayList<>();
-        for (int k = 0; k < n; k++) {
-            ordem.add(k);
-        }
-        ordem.sort((a, b) -> resto[b].compareTo(resto[a])); // estável: empate fica com o item que vem antes
-        for (int k = 0; k < centavos; k++) {
-            int idx = ordem.get(k);
-            parte[idx] = parte[idx].add(CENTAVO);
-        }
-        for (int k = 0; k < n; k++) {
-            liquidos.put(itens.get(k), itens.get(k).getTotal().subtract(parte[k]));
+        for (int k = 0; k < itens.size(); k++) {
+            liquidos.put(itens.get(k), itens.get(k).getTotal().subtract(partes.get(k)));
         }
         return liquidos;
     }

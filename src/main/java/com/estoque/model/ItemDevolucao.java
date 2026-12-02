@@ -46,6 +46,7 @@ public class ItemDevolucao {
     }
 
     public Long getId() { return id; }
+    public Devolucao getDevolucao() { return devolucao; }
     public ItemVenda getItemVenda() { return itemVenda; }
     public BigDecimal getQuantidade() { return quantidade; }
     public BigDecimal getValor() { return valor; }

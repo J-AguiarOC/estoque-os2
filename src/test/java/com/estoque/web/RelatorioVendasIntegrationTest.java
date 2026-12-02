@@ -1,0 +1,389 @@
+package com.estoque.web;
+
+import com.estoque.model.Perfil;
+import com.estoque.model.Usuario;
+import com.estoque.repository.UsuarioRepository;
+import com.estoque.service.IntegrationTestBase;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Relatórios de vendas: totais por período e por forma de pagamento, por operador e por produto,
+ * cancelamentos e devoluções, CSV e quem vê o quê.
+ * <p>
+ * Cenário (valores conferidos à mão):
+ * <pre>
+ * ONTEM  V1 op1  2 × PAR-1 (10,00)              = 20,00  dinheiro 50,00 (troco 30,00)
+ *        V2 op1  4 × BUC-1 (2,50) − 1,00 venda  =  9,00  PIX
+ * HOJE   V3 op2  PAR-1 + CAB-1 (7,00)           = 17,00  débito 10,00 + dinheiro 10,00 (troco 3,00)
+ *        V4 op1  3 × CAB-1                      = 21,00  crédito
+ *        devolução de 1 PAR-1 da V1 (de ontem)  = 10,00  em dinheiro
+ *        cancelamento da V2 (de ontem)          =  9,00  em PIX
+ * </pre>
+ * As devoluções contam hoje, dia em que foram feitas, e não no dia da venda.
+ */
+class RelatorioVendasIntegrationTest extends IntegrationTestBase {
+
+    private static final String SENHA = "Balcao2026x";
+    private static final RequestPostProcessor ADMIN = httpBasic("admin", "admin123");
+    private static final RequestPostProcessor OP1 = httpBasic("op1", SENHA);
+    private static final RequestPostProcessor OP2 = httpBasic("op2", SENHA);
+    private static final RequestPostProcessor VENDEDOR = httpBasic("vendedor1", SENHA);
+    private static final RequestPostProcessor ESTOQUISTA = httpBasic("estoque1", SENHA);
+
+    private static final String HOJE = LocalDate.now().toString();
+    private static final String ONTEM = LocalDate.now().minusDays(1).toString();
+
+    @Autowired UsuarioRepository usuarios;
+    @Autowired PasswordEncoder encoder;
+    @Autowired ObjectMapper json;
+
+    private long parafuso;
+    private long bucha;
+    private long cabo;
+
+    @BeforeEach
+    void preparar() throws Exception {
+        String hash = encoder.encode(SENHA);
+        usuarios.save(new Usuario("op1", "Operador Um", hash, Perfil.CAIXA));
+        usuarios.save(new Usuario("op2", "Operador Dois", hash, Perfil.CAIXA));
+        usuarios.save(new Usuario("vendedor1", "Vendedor", hash, Perfil.VENDAS));
+        usuarios.save(new Usuario("estoque1", "Estoquista", hash, Perfil.ESTOQUE));
+        parafuso = produto("PAR-1", "4.00", "10.00", 50);
+        bucha = produto("BUC-1", "1.00", "2.50", 50);
+        cabo = produto("CAB-1", "3.00", "7.00", 50);
+        abrirCaixa(OP1);
+        abrirCaixa(OP2);
+
+        long v1 = vender(OP1, "v1-chave-ontem", """
+                {"itens":[{"produtoId":%d,"quantidade":2}],"pagamentos":[{"forma":"DINHEIRO","valor":50}]}"""
+                .formatted(parafuso));
+        long v2 = vender(OP1, "v2-chave-ontem", """
+                {"itens":[{"produtoId":%d,"quantidade":4}],"desconto":1.00,"pagamentos":[{"forma":"PIX","valor":9}]}"""
+                .formatted(bucha));
+        vender(OP2, "v3-chave-hoje", """
+                {"itens":[{"produtoId":%d,"quantidade":1},{"produtoId":%d,"quantidade":1}],
+                 "pagamentos":[{"forma":"DEBITO","valor":10},{"forma":"DINHEIRO","valor":10}]}"""
+                .formatted(parafuso, cabo));
+        vender(OP1, "v4-chave-hoje", """
+                {"itens":[{"produtoId":%d,"quantidade":3}],"pagamentos":[{"forma":"CREDITO","valor":21}]}"""
+                .formatted(cabo));
+        LocalDateTime ontem = LocalDateTime.now().minusDays(1);
+        jdbc.update("UPDATE vendas SET data_hora = ? WHERE id IN (?, ?)", ontem, v1, v2);
+
+        mvc.perform(post("/api/vendas/{id}/devolucoes", v1).with(ADMIN).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"Peça errada\",\"itens\":[{\"produtoId\":%d,\"quantidade\":1}]}"
+                                .formatted(parafuso)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/vendas/{id}/cancelar", v2).with(ADMIN).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"Cliente desistiu\"}"))
+                .andExpect(status().isOk());
+    }
+
+    private void abrirCaixa(RequestPostProcessor quem) throws Exception {
+        mvc.perform(post("/api/caixas/abrir").with(quem).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fundoTroco\":100}")).andExpect(status().isCreated());
+    }
+
+    private long vender(RequestPostProcessor quem, String chave, String corpo) throws Exception {
+        String resposta = mvc.perform(post("/api/vendas").with(quem).header("Idempotency-Key", chave)
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return json.readTree(resposta).get("id").asLong();
+    }
+
+    private JsonNode relatorio(String nome, RequestPostProcessor quem, String... params) throws Exception {
+        var req = get("/api/relatorios/vendas/" + nome).with(quem);
+        for (int i = 0; i < params.length; i += 2) {
+            req.param(params[i], params[i + 1]);
+        }
+        return json.readTree(mvc.perform(req).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    private static void assertValor(JsonNode no, String esperado) {
+        assertThat(no.decimalValue()).as(no.toString()).isEqualByComparingTo(esperado);
+    }
+
+    // ---------- por período ----------
+
+    @Test
+    void totaisPorDiaComDevolucoesNoDiaEmQueForamFeitas() throws Exception {
+        JsonNode r = relatorio("periodo", ADMIN, "de", ONTEM, "ate", HOJE);
+        assertThat(r.get("de").asText()).isEqualTo(ONTEM);
+        assertThat(r.get("operador").isNull()).isTrue();
+        assertThat(r.at("/linhas").size()).isEqualTo(2);
+
+        JsonNode ontem = r.at("/linhas/0");
+        assertThat(ontem.get("dia").asText()).isEqualTo(ONTEM);
+        assertThat(ontem.get("vendas").asLong()).isEqualTo(2);
+        assertValor(ontem.get("bruto"), "30.00");
+        assertValor(ontem.get("descontos"), "1.00");
+        assertValor(ontem.get("vendido"), "29.00");
+        assertThat(ontem.get("devolucoes").asLong()).isZero();
+        assertValor(ontem.get("liquido"), "29.00");
+        assertValor(ontem.get("ticketMedio"), "14.50");
+
+        JsonNode hoje = r.at("/linhas/1");
+        assertThat(hoje.get("dia").asText()).isEqualTo(HOJE);
+        assertValor(hoje.get("vendido"), "38.00");
+        assertThat(hoje.get("devolucoes").asLong()).isEqualTo(2);
+        assertValor(hoje.get("devolvido"), "19.00"); // as devoluções das vendas de ontem caem hoje
+        assertValor(hoje.get("liquido"), "19.00");
+
+        JsonNode total = r.get("total");
+        assertThat(total.get("dia").isNull()).isTrue();
+        assertThat(total.get("vendas").asLong()).isEqualTo(4);
+        assertValor(total.get("bruto"), "68.00");
+        assertValor(total.get("vendido"), "67.00");
+        assertValor(total.get("devolvido"), "19.00");
+        assertValor(total.get("liquido"), "48.00");
+        assertValor(total.get("ticketMedio"), "16.75");
+    }
+
+    @Test
+    void periodoDeUmDiaSoContaOQueAconteceuNele() throws Exception {
+        JsonNode ontem = relatorio("periodo", ADMIN, "de", ONTEM, "ate", ONTEM).get("total");
+        assertValor(ontem.get("vendido"), "29.00");
+        assertValor(ontem.get("devolvido"), "0");
+
+        // sem datas = hoje
+        JsonNode hoje = relatorio("periodo", ADMIN);
+        assertThat(hoje.get("de").asText()).isEqualTo(HOJE);
+        assertThat(hoje.get("ate").asText()).isEqualTo(HOJE);
+        assertValor(hoje.at("/total/vendido"), "38.00");
+        assertValor(hoje.at("/total/liquido"), "19.00");
+
+        JsonNode semMovimento = relatorio("periodo", ADMIN, "de", "2020-01-01", "ate", "2020-01-31");
+        assertThat(semMovimento.get("linhas").size()).isZero();
+        assertValor(semMovimento.at("/total/vendido"), "0");
+        assertValor(semMovimento.at("/total/ticketMedio"), "0");
+    }
+
+    @Test
+    void periodoInvertidoDa400() throws Exception {
+        for (String nome : new String[]{"periodo", "formas", "operadores", "produtos", "devolucoes", "caixas"}) {
+            mvc.perform(get("/api/relatorios/vendas/" + nome).with(ADMIN).param("de", HOJE).param("ate", ONTEM))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.erros.de").exists());
+        }
+    }
+
+    // ---------- por forma de pagamento ----------
+
+    @Test
+    void totaisPorFormaDePagamentoSemOTroco() throws Exception {
+        JsonNode r = relatorio("formas", ADMIN, "de", ONTEM, "ate", HOJE);
+        assertThat(r.get("linhas").findValuesAsText("forma")).containsExactly("DINHEIRO", "PIX", "DEBITO", "CREDITO");
+
+        JsonNode dinheiro = r.at("/linhas/0");
+        assertThat(dinheiro.get("vendas").asLong()).isEqualTo(2);
+        assertValor(dinheiro.get("recebido"), "27.00"); // 20,00 da V1 + 7,00 da V3: o troco não entra
+        assertThat(dinheiro.get("devolucoes").asLong()).isEqualTo(1);
+        assertValor(dinheiro.get("reembolsado"), "10.00");
+        assertValor(dinheiro.get("liquido"), "17.00");
+
+        JsonNode pix = r.at("/linhas/1");
+        assertValor(pix.get("recebido"), "9.00");
+        assertValor(pix.get("reembolsado"), "9.00");
+        assertValor(pix.get("liquido"), "0");
+        assertValor(r.at("/linhas/2/recebido"), "10.00");
+        assertValor(r.at("/linhas/3/recebido"), "21.00");
+
+        JsonNode total = r.get("total");
+        assertThat(total.get("vendas").asLong()).isEqualTo(4); // a V3 (mista) conta uma vez
+        assertThat(total.get("devolucoes").asLong()).isEqualTo(2);
+        assertValor(total.get("recebido"), "67.00");
+        assertValor(total.get("reembolsado"), "19.00");
+        assertValor(total.get("liquido"), "48.00");
+    }
+
+    @Test
+    void formasPorDiaEPorOperador() throws Exception {
+        JsonNode ontem = relatorio("formas", ADMIN, "de", ONTEM, "ate", ONTEM);
+        assertValor(ontem.at("/linhas/0/recebido"), "20.00");
+        assertValor(ontem.at("/linhas/0/reembolsado"), "0");
+        assertValor(ontem.at("/linhas/1/recebido"), "9.00");
+        assertValor(ontem.at("/total/liquido"), "29.00");
+
+        JsonNode op2 = relatorio("formas", VENDEDOR, "de", ONTEM, "ate", HOJE, "operador", "op2");
+        assertThat(op2.get("operador").asText()).isEqualTo("op2");
+        assertValor(op2.at("/linhas/0/recebido"), "7.00");
+        assertValor(op2.at("/linhas/2/recebido"), "10.00");
+        assertValor(op2.at("/total/liquido"), "17.00");
+    }
+
+    /** O mesmo líquido por qualquer caminho: forma, dia, operador e produto. */
+    @Test
+    void todosOsRelatoriosFechamEntreSi() throws Exception {
+        String[] periodo = {"de", ONTEM, "ate", HOJE};
+        BigDecimal porForma = relatorio("formas", ADMIN, periodo).at("/total/liquido").decimalValue();
+        BigDecimal porDia = relatorio("periodo", ADMIN, periodo).at("/total/liquido").decimalValue();
+        BigDecimal porOperador = relatorio("operadores", ADMIN, periodo).at("/total/liquido").decimalValue();
+        BigDecimal porProduto = relatorio("produtos", ADMIN, periodo).at("/total/valorLiquido").decimalValue();
+        BigDecimal devolvido = relatorio("devolucoes", ADMIN, periodo).at("/total/valor").decimalValue();
+
+        assertThat(porForma).isEqualByComparingTo("48.00");
+        assertThat(porDia).isEqualByComparingTo(porForma);
+        assertThat(porOperador).isEqualByComparingTo(porForma);
+        assertThat(porProduto).isEqualByComparingTo(porForma);
+        assertThat(devolvido).isEqualByComparingTo("19.00");
+    }
+
+    // ---------- por operador e por produto ----------
+
+    @Test
+    void porOperadorComAsDevolucoesNoOperadorDaVenda() throws Exception {
+        JsonNode r = relatorio("operadores", ADMIN, "de", ONTEM, "ate", HOJE);
+        assertThat(r.get("linhas").findValuesAsText("operador")).containsExactly("op1", "op2");
+        JsonNode op1 = r.at("/linhas/0");
+        assertThat(op1.get("nome").asText()).isEqualTo("Operador Um");
+        assertThat(op1.get("vendas").asLong()).isEqualTo(3);
+        assertValor(op1.get("vendido"), "50.00");
+        assertThat(op1.get("devolucoes").asLong()).isEqualTo(2);
+        assertValor(op1.get("devolvido"), "19.00");
+        assertValor(op1.get("liquido"), "31.00");
+        assertValor(op1.get("ticketMedio"), "16.67");
+        assertValor(r.at("/linhas/1/liquido"), "17.00");
+        assertThat(r.at("/total/vendas").asLong()).isEqualTo(4);
+    }
+
+    @Test
+    void maisVendidosPeloValorLiquido() throws Exception {
+        JsonNode r = relatorio("produtos", ADMIN, "de", ONTEM, "ate", HOJE);
+        assertThat(r.get("linhas").findValuesAsText("sku")).containsExactly("CAB-1", "PAR-1", "BUC-1");
+
+        JsonNode par = r.at("/linhas/1");
+        assertThat(par.get("nome").asText()).isEqualTo("Produto PAR-1");
+        assertThat(par.get("unidade").asText()).isEqualTo("UN");
+        assertValor(par.get("quantidadeVendida"), "3");
+        assertValor(par.get("valorVendido"), "30.00");
+        assertValor(par.get("quantidadeDevolvida"), "1");
+        assertValor(par.get("valorDevolvido"), "10.00");
+        assertValor(par.get("quantidadeLiquida"), "2");
+        assertValor(par.get("valorLiquido"), "20.00");
+
+        JsonNode buc = r.at("/linhas/2");
+        assertValor(buc.get("valorVendido"), "9.00"); // 10,00 menos o desconto de 1,00 da venda
+        assertValor(buc.get("valorLiquido"), "0");
+
+        assertThat(r.at("/total/quantidadeVendida").isNull()).isTrue(); // unidades não se somam
+        assertValor(r.at("/total/valorVendido"), "67.00");
+    }
+
+    // ---------- cancelamentos e devoluções ----------
+
+    @Test
+    void cancelamentosEDevolucoesComQuemFezEReembolso() throws Exception {
+        JsonNode r = relatorio("devolucoes", ADMIN, "de", HOJE, "ate", HOJE);
+        assertThat(r.get("linhas").size()).isEqualTo(2);
+
+        JsonNode dev = r.at("/linhas/0");
+        assertThat(dev.get("tipo").asText()).isEqualTo("DEVOLUCAO");
+        assertThat(dev.get("vendaNumero").asLong()).isEqualTo(1);
+        assertThat(dev.get("operador").asText()).isEqualTo("op1");
+        assertThat(dev.get("usuario").asText()).isEqualTo("admin");
+        assertThat(dev.get("motivo").asText()).isEqualTo("Peça errada");
+        assertValor(dev.get("valor"), "10.00");
+        assertThat(dev.at("/itens/0/sku").asText()).isEqualTo("PAR-1");
+        assertValor(dev.at("/itens/0/quantidade"), "1");
+        assertThat(dev.at("/reembolsos/0/forma").asText()).isEqualTo("DINHEIRO");
+
+        JsonNode canc = r.at("/linhas/1");
+        assertThat(canc.get("tipo").asText()).isEqualTo("CANCELAMENTO");
+        assertThat(canc.at("/reembolsos/0/forma").asText()).isEqualTo("PIX");
+        assertValor(canc.at("/reembolsos/0/valor"), "9.00");
+
+        JsonNode total = r.get("total");
+        assertThat(total.get("cancelamentos").asLong()).isEqualTo(1);
+        assertThat(total.get("devolucoes").asLong()).isEqualTo(1);
+        assertValor(total.get("valor"), "19.00");
+        assertThat(total.get("porForma").size()).isEqualTo(2);
+
+        // ontem não houve devolução (as vendas de ontem foram devolvidas hoje)
+        assertThat(relatorio("devolucoes", ADMIN, "de", ONTEM, "ate", ONTEM).get("linhas").size()).isZero();
+        assertThat(relatorio("devolucoes", ADMIN, "de", HOJE, "ate", HOJE, "operador", "op2").get("linhas").size()).isZero();
+    }
+
+    // ---------- CSV ----------
+
+    @Test
+    void csvDeCadaRelatorioComLinhaDeTotal() throws Exception {
+        String csv = mvc.perform(get("/api/relatorios/vendas/formas/csv").with(ADMIN).param("de", ONTEM).param("ate", HOJE))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/csv"))
+                .andExpect(header().string("Content-Disposition",
+                        containsString("vendas-por-forma_%s_%s.csv".formatted(ONTEM, HOJE))))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(csv).startsWith("﻿Forma;Vendas;Recebido;Devoluções;Reembolsado;Líquido\r\n")
+                .contains("Dinheiro;2;27,00;1;10,00;17,00\r\n")
+                .endsWith("Total;4;67,00;2;19,00;48,00\r\n");
+
+        String dias = csvDe("periodo");
+        assertThat(dias).contains(LocalDate.now().minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ";2;30,00;1,00;29,00;0;0,00;29,00;14,50")
+                .endsWith("Total;4;68,00;1,00;67,00;2;19,00;48,00;16,75\r\n");
+        assertThat(csvDe("operadores")).contains("op1;Operador Um;3;50,00;2;19,00;31,00;16,67");
+        assertThat(csvDe("produtos")).contains("1;CAB-1;Produto CAB-1;UN;4,000;28,00;0,000;0,00;4,000;28,00")
+                .endsWith(";Total;;;;67,00;;19,00;;48,00\r\n");
+        assertThat(csvDe("devolucoes")).contains("Devolução;1;op1;admin;Peça errada;")
+                .contains("PAR-1 1,000 UN;10,00;10,00;0,00;0,00;0,00")
+                .endsWith("Total;;;;;;;;19,00;10,00;9,00;0,00;0,00\r\n");
+        assertThat(csvDe("caixas")).startsWith("﻿Caixa;Operador;Abertura;Fechamento");
+    }
+
+    private String csvDe(String nome) throws Exception {
+        return mvc.perform(get("/api/relatorios/vendas/" + nome + "/csv").with(ADMIN).param("de", ONTEM).param("ate", HOJE))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    // ---------- quem vê o quê ----------
+
+    @Test
+    void caixaVeSoOsPropriosDadosMesmoPedindoOutroOperador() throws Exception {
+        JsonNode r = relatorio("periodo", OP2, "de", ONTEM, "ate", HOJE, "operador", "op1");
+        assertThat(r.get("operador").asText()).isEqualTo("op2");
+        assertValor(r.at("/total/vendido"), "17.00");
+        assertValor(r.at("/total/devolvido"), "0");
+
+        assertThat(relatorio("operadores", OP2, "de", ONTEM, "ate", HOJE).get("linhas").findValuesAsText("operador"))
+                .containsExactly("op2");
+        assertThat(relatorio("devolucoes", OP2, "de", ONTEM, "ate", HOJE).get("linhas").size()).isZero();
+        mvc.perform(get("/api/relatorios/vendas/produtos/csv").with(OP2).param("de", ONTEM).param("ate", HOJE))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("PAR-1")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("BUC-1"))));
+    }
+
+    @Test
+    void vendasVeTodosEEstoqueNaoAcessa() throws Exception {
+        mvc.perform(get("/api/relatorios/vendas/operadores").with(VENDEDOR).param("de", ONTEM).param("ate", HOJE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.linhas[*].operador", contains("op1", "op2")));
+        for (String rota : new String[]{"periodo", "formas", "operadores", "produtos", "devolucoes", "caixas",
+                "formas/csv"}) {
+            mvc.perform(get("/api/relatorios/vendas/" + rota).with(ESTOQUISTA)).andExpect(status().isForbidden());
+        }
+    }
+}

@@ -80,11 +80,16 @@ class PerfilCaixaIntegrationTest extends IntegrationTestBase {
         mvc.perform(get("/api/relatorios/curva-abc")).andExpect(status().isForbidden());
     }
 
-    /** Relatórios de vendas (etapa 6): o CAIXA vê só o próprio fechamento, em /api/caixas. */
+    /**
+     * Relatórios de vendas (etapa 6, escopo seção 5: "só o próprio caixa"): o CAIXA acessa, mas sempre
+     * filtrado pelo próprio login, mesmo pedindo outro operador (detalhes em RelatorioVendasIntegrationTest).
+     */
     @Test
     @WithMockUser(username = "caixa1", roles = "CAIXA")
-    void caixaNaoVeRelatoriosGeraisDeVendas() throws Exception {
-        mvc.perform(get("/api/relatorios/vendas/periodo")).andExpect(status().isForbidden());
+    void caixaVeRelatoriosDeVendasSoDosPropriosDados() throws Exception {
+        mvc.perform(get("/api/relatorios/vendas/periodo").param("operador", "outro"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.operador").value("caixa1"));
     }
 
     @Test

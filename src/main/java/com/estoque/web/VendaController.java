@@ -19,7 +19,6 @@ import com.estoque.service.DevolucaoService;
 import com.estoque.service.VendaService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,7 +31,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/vendas")
@@ -41,9 +39,6 @@ public class VendaController {
 
     /** Cabeçalho de quem reenvia: indica que a resposta é de uma venda já gravada. */
     public static final String REENVIO = "Idempotent-Replayed";
-
-    /** O comprovante só tem estilo embutido: nada de script, nada externo. */
-    private static final String CSP_COMPROVANTE = "default-src 'none'; style-src 'unsafe-inline'";
 
     private final VendaService service;
     private final DevolucaoService devolucoes;
@@ -96,11 +91,7 @@ public class VendaController {
     /** Cupom não fiscal de 80 mm em HTML, para o navegador imprimir. Mesma regra de acesso da consulta. */
     @GetMapping(value = "/{id}/comprovante", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> comprovante(@PathVariable Long id) {
-        return ResponseEntity.ok()
-                .contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
-                .header("Content-Security-Policy", CSP_COMPROVANTE)
-                .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(Comprovante.html(service.buscar(id)));
+        return Respostas.cupom(Comprovante.html(service.buscar(id)));
     }
 
     /**

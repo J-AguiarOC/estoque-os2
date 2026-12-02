@@ -23,7 +23,8 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
  * ESTOQUE -> produtos, movimentações, finalização de OS, relatórios de valor e Curva ABC
  * VENDAS  -> consulta de produtos, ciclo das OS (inclusive finalização), relatório de baixo estoque,
  *            PDV (vender, o próprio caixa, consultar todos os caixas)
- * CAIXA   -> consulta de produtos e PDV (vender e o próprio caixa); nada de OS, cadastro ou relatórios
+ * CAIXA   -> consulta de produtos, PDV (vender e o próprio caixa) e relatórios de vendas só dos próprios dados;
+ *            nada de OS, cadastro ou relatórios de estoque
  *
  * Clientes: buscar e cadastrar ADMIN, VENDAS e CAIXA; alterar ADMIN e VENDAS; inativar e reativar só ADMIN.
  *
@@ -68,8 +69,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/clientes").hasAnyRole("ADMIN", "VENDAS", "CAIXA")
                 .requestMatchers(HttpMethod.PUT, "/api/clientes/*").hasAnyRole("ADMIN", "VENDAS")
                 .requestMatchers("/api/clientes/**").hasRole("ADMIN")
-                // relatórios (os de vendas chegam na etapa 6; o CAIXA vê o próprio fechamento em /api/caixas)
-                .requestMatchers("/api/relatorios/vendas/**").hasAnyRole("ADMIN", "VENDAS")
+                // relatórios de vendas e caixa: o CAIXA recebe só os próprios dados (RelatorioVendasService)
+                .requestMatchers(HttpMethod.GET, "/api/relatorios/vendas/**").hasAnyRole("ADMIN", "VENDAS", "CAIXA")
                 .requestMatchers(HttpMethod.GET, "/api/relatorios/baixo-estoque")
                     .hasAnyRole("ADMIN", "ESTOQUE", "VENDAS")
                 .requestMatchers("/api/relatorios/**").hasAnyRole("ADMIN", "ESTOQUE")
