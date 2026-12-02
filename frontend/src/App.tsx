@@ -6,12 +6,20 @@ import { RotaProtegida } from './auth/RotaProtegida';
 import { Layout } from './componentes/Layout';
 import { EmConstrucao } from './paginas/EmConstrucao';
 import { Login } from './paginas/Login';
+import { TelaCaixa } from './paginas/caixa/TelaCaixa';
+import { TelaClientes } from './paginas/clientes/TelaClientes';
+import { TelaProdutos } from './paginas/produtos/TelaProdutos';
 import { TelaVenda } from './paginas/venda/TelaVenda';
+import { TelaVendas } from './paginas/vendas/TelaVendas';
 import { caminhoDe, TELAS } from './telas';
 
-/** Telas prontas; as demais mostram "em construção" (5C). */
+/** Telas prontas; as demais mostram "em construção". */
 const PAGINAS: Partial<Record<Tela, ReactNode>> = {
   venda: <TelaVenda />,
+  caixa: <TelaCaixa />,
+  vendas: <TelaVendas />,
+  clientes: <TelaClientes />,
+  produtos: <TelaProdutos />,
 };
 
 function Inicio() {
