@@ -84,6 +84,31 @@ class ApiIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void inativoSaiDaListaSoVoltaComOFiltroEPodeSerReativado() throws Exception {
+        Long id = produto("INA-1", "1", "2", 0);
+        mvc.perform(delete("/api/produtos/{id}", id)).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/produtos").param("q", "INA"))
+                .andExpect(jsonPath("$.content.length()").value(0));
+        mvc.perform(get("/api/produtos").param("q", "INA").param("inativos", "true"))
+                .andExpect(jsonPath("$.content[0].sku").value("INA-1"))
+                .andExpect(jsonPath("$.content[0].ativo").value(false));
+
+        mvc.perform(post("/api/produtos/{id}/reativar", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ativo").value(true));
+        mvc.perform(get("/api/produtos").param("q", "INA"))
+                .andExpect(jsonPath("$.content[0].sku").value("INA-1"));
+    }
+
+    @Test
+    @WithMockUser(roles = "VENDAS")
+    void soAdminEEstoqueReativamProduto() throws Exception {
+        Long id = produto("INA-2", "1", "2", 0);
+        mvc.perform(post("/api/produtos/{id}/reativar", id)).andExpect(status().isForbidden());
+    }
+
+    @Test
     void deleteInativaSoSemEstoque() throws Exception {
         Long comEstoque = produto("A-1", "1", "2", 3);
         Long semEstoque = produto("A-2", "1", "2", 0);

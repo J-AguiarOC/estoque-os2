@@ -89,8 +89,16 @@ public class ProdutoService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ProdutoResponse> listar(String q, Pageable pageable) {
-        return produtos.buscar(q == null ? "" : q.trim(), pageable).map(ProdutoResponse::from);
+    public Page<ProdutoResponse> listar(String q, boolean incluirInativos, Pageable pageable) {
+        return produtos.buscar(q == null ? "" : q.trim(), incluirInativos, pageable).map(ProdutoResponse::from);
+    }
+
+    /** Volta a vender um produto inativado. Sem efeito se já estiver ativo. */
+    @Transactional
+    public ProdutoResponse reativar(Long id) {
+        Produto p = obter(id);
+        p.reativar();
+        return ProdutoResponse.from(p);
     }
 
     /** "Exclusão" lógica: produto com histórico não pode sumir (há movimentações e OS que o referenciam). */

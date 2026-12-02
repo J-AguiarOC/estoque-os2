@@ -52,10 +52,12 @@ public class ProdutoController {
     /** Ordenação só por estes campos; precoCusto fica de fora (revelaria a ordem dos custos a VENDAS e CAIXA). */
     static final Set<String> ORDENACAO = Set.of("nome", "sku", "precoVenda", "quantidadeEstoque", "estoqueMinimo");
 
+    /** Só ativos, a menos que {@code inativos=true} (tela de produtos, para reativar). */
     @GetMapping
     public Page<ProdutoResponse> listar(@RequestParam(defaultValue = "") String q,
+                                        @RequestParam(defaultValue = "false") boolean inativos,
                                         @ParameterObject @PageableDefault(size = 20, sort = "nome") Pageable pageable) {
-        return produtos.listar(q, Paginacao.ordenacaoPermitida(pageable, ORDENACAO));
+        return produtos.listar(q, inativos, Paginacao.ordenacaoPermitida(pageable, ORDENACAO));
     }
 
     /** Leitor de código de barras da tela de venda (todos os perfis logados). */
@@ -78,6 +80,11 @@ public class ProdutoController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void inativar(@PathVariable Long id) {
         produtos.inativar(id);
+    }
+
+    @PostMapping("/{id}/reativar")
+    public ProdutoResponse reativar(@PathVariable Long id) {
+        return produtos.reativar(id);
     }
 
     @PostMapping("/{id}/movimentacoes")

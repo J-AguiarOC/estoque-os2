@@ -169,6 +169,10 @@ public class Produto {
         this.ativo = false;
     }
 
+    public void reativar() {
+        this.ativo = true;
+    }
+
     public boolean abaixoDoMinimo() {
         return quantidadeEstoque.compareTo(estoqueMinimo) <= 0;
     }

@@ -25,14 +25,15 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
 
     Optional<Produto> findByCodigoBarrasAndAtivoTrue(String codigoBarras);
 
-    /** Parte do nome, parte do SKU ou o código de barras exato (escopo 4.1). */
+    /** Parte do nome, parte do SKU ou o código de barras exato (escopo 4.1); inativos só se pedidos. */
     @Query("""
             select p from Produto p
-            where p.ativo = true
+            where (p.ativo = true or :incluirInativos = true)
               and (lower(p.nome) like lower(concat('%', :q, '%')) or p.sku like upper(concat('%', :q, '%'))
                    or p.codigoBarras = :q)
             """)
-    Page<Produto> buscar(@Param("q") String q, Pageable pageable);
+    Page<Produto> buscar(@Param("q") String q, @Param("incluirInativos") boolean incluirInativos,
+                         Pageable pageable);
 
     /** SELECT ... FOR UPDATE: quem chegar depois espera e já enxerga o saldo atualizado. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
