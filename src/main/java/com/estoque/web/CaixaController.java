@@ -7,6 +7,9 @@ import com.estoque.dto.FecharCaixaRequest;
 import com.estoque.dto.MovimentoCaixaRequest;
 import com.estoque.model.StatusCaixa;
 import com.estoque.service.CaixaService;
+import com.estoque.service.ComprovanteFechamento;
+import com.estoque.service.RelatorioVendasService;
+import org.springframework.http.MediaType;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -32,9 +35,11 @@ import java.net.URI;
 public class CaixaController {
 
     private final CaixaService service;
+    private final RelatorioVendasService relatorios;
 
-    public CaixaController(CaixaService service) {
+    public CaixaController(CaixaService service, RelatorioVendasService relatorios) {
         this.service = service;
+        this.relatorios = relatorios;
     }
 
     /** Abre o caixa de quem está logado. 409 se ele já tiver um aberto. */
@@ -70,6 +75,15 @@ public class CaixaController {
     @GetMapping("/{id}")
     public CaixaResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
+    }
+
+    /**
+     * Resumo do fechamento em cupom de 80 mm (HTML para o navegador imprimir): esperado, contado e diferença
+     * por forma. Mesma regra de acesso da consulta; caixa ainda aberto dá 422 (o fechamento é cego).
+     */
+    @GetMapping(value = "/{id}/comprovante", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> comprovante(@PathVariable Long id) {
+        return Respostas.cupom(ComprovanteFechamento.html(relatorios.fechamento(id)));
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.estoque.service;
 
+import com.estoque.dto.RelatorioVendas;
 import com.estoque.dto.VendaResponse;
 import com.estoque.model.FormaPagamento;
 import com.estoque.model.StatusVenda;
@@ -107,5 +108,30 @@ class ComprovanteTest {
                 Comprovante.html(venda(StatusVenda.CONCLUIDA, itens.subList(0, 1))), StandardCharsets.UTF_8);
         Files.writeString(pasta.resolve("venda-25-itens.html"),
                 Comprovante.html(venda(StatusVenda.CANCELADA, itens)), StandardCharsets.UTF_8);
+        Files.writeString(pasta.resolve("fechamento.html"), ComprovanteFechamento.html(fechamento()),
+                StandardCharsets.UTF_8);
+    }
+
+    private static RelatorioVendas.Caixa fechamento() {
+        List<RelatorioVendas.FormaCaixa> formas = List.of(
+                new RelatorioVendas.FormaCaixa(FormaPagamento.DINHEIRO, v("65.00"), v("10.00"), v("135.00"), v("130.00"), v("-5.00")),
+                new RelatorioVendas.FormaCaixa(FormaPagamento.PIX, v("6.50"), v("0.00"), v("6.50"), v("6.50"), v("0.00")),
+                new RelatorioVendas.FormaCaixa(FormaPagamento.DEBITO, v("10.00"), v("10.00"), v("0.00"), v("0.00"), v("0.00")),
+                new RelatorioVendas.FormaCaixa(FormaPagamento.CREDITO, v("32.00"), v("0.00"), v("32.00"), v("34.00"), v("2.00")));
+        return new RelatorioVendas.Caixa(3L, "caixa1", LocalDateTime.of(2026, 12, 2, 8, 0),
+                LocalDateTime.of(2026, 12, 2, 18, 5), "admin", "Nota de <5> sumiu", 5, 2, v("150.00"), v("50.00"),
+                v("120.00"), formas, v("173.50"), v("170.50"), v("-3.00"));
+    }
+
+    @Test
+    void fechamentoMostraDeOndeVemOEsperadoEADiferencaPorExtenso() {
+        String html = ComprovanteFechamento.html(fechamento());
+        assertThat(html).contains("FECHAMENTO DE CAIXA").contains(Cupom.SEM_VALOR_FISCAL)
+                .contains("Caixa nº 3").contains("Fundo de troco").contains("R$ 150,00")
+                .contains("- Sangrias").contains("R$ 120,00").contains("= Esperado").contains("R$ 135,00")
+                .contains("falta R$ 5,00").contains("sobra R$ 2,00").contains("falta R$ 3,00")
+                .contains("Nota de &lt;5&gt; sumiu").contains("Conferido por");
+        assertThat(ComprovanteFechamento.diferenca(v("0.00"))).isEqualTo("confere");
+        alturaMm(html);
     }
 }
