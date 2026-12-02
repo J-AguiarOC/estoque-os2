@@ -12,6 +12,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springdoc.core.annotations.ParameterObject;
+import com.estoque.util.Paginacao;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/ordens-servico")
@@ -43,11 +46,14 @@ public class OrdemServicoController {
         return ResponseEntity.created(location(criada.id())).body(criada);
     }
 
+    static final Set<String> ORDENACAO = Set.of("dataAbertura", "dataFechamento", "cliente", "status", "valorTotal");
+
     @GetMapping
     public Page<OrdemServicoResumo> listar(
             @RequestParam(required = false) StatusOrdemServico status,
-            @PageableDefault(size = 20, sort = "dataAbertura", direction = Sort.Direction.DESC) Pageable pageable) {
-        return service.listar(status, pageable);
+            @ParameterObject @PageableDefault(size = 20, sort = "dataAbertura", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return service.listar(status, Paginacao.ordenacaoPermitida(pageable, ORDENACAO));
     }
 
     @GetMapping("/{id}")

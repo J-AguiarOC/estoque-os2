@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springdoc.core.annotations.ParameterObject;
+import com.estoque.util.Paginacao;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -26,7 +28,7 @@ public class AuditoriaController {
     @GetMapping
     public Page<AuditoriaResponse> buscar(@RequestParam(required = false) String entidade,
                                           @RequestParam(required = false) Long entidadeId,
-                                          @PageableDefault(size = 50) Pageable pageable) {
-        return auditoria.buscar(entidade, entidadeId, pageable);
+                                          @ParameterObject @PageableDefault(size = 50) Pageable pageable) {
+        return auditoria.buscar(entidade, entidadeId, Paginacao.semOrdenacao(pageable));
     }
 }

@@ -11,6 +11,8 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springdoc.core.annotations.ParameterObject;
+import com.estoque.util.Paginacao;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/produtos")
@@ -46,10 +49,13 @@ public class ProdutoController {
         return ResponseEntity.created(location(criado.id())).body(criado);
     }
 
+    /** Ordenação só por estes campos; precoCusto fica de fora (revelaria a ordem dos custos a VENDAS e CAIXA). */
+    static final Set<String> ORDENACAO = Set.of("nome", "sku", "precoVenda", "quantidadeEstoque", "estoqueMinimo");
+
     @GetMapping
     public Page<ProdutoResponse> listar(@RequestParam(defaultValue = "") String q,
-                                        @PageableDefault(size = 20, sort = "nome") Pageable pageable) {
-        return produtos.listar(q, pageable);
+                                        @ParameterObject @PageableDefault(size = 20, sort = "nome") Pageable pageable) {
+        return produtos.listar(q, Paginacao.ordenacaoPermitida(pageable, ORDENACAO));
     }
 
     /** Leitor de código de barras da tela de venda (todos os perfis logados). */
@@ -80,9 +86,11 @@ public class ProdutoController {
         return estoque.registrar(id, req);
     }
 
+    /** Mais recentes primeiro; o sort enviado é ignorado. */
     @GetMapping("/{id}/movimentacoes")
-    public Page<MovimentacaoResponse> historico(@PathVariable Long id, @PageableDefault(size = 20) Pageable pageable) {
-        return estoque.historico(id, pageable);
+    public Page<MovimentacaoResponse> historico(@PathVariable Long id,
+                                                @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return estoque.historico(id, Paginacao.semOrdenacao(pageable));
     }
 
     private static URI location(Long id) {

@@ -12,6 +12,8 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springdoc.core.annotations.ParameterObject;
+import com.estoque.util.Paginacao;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -70,11 +72,14 @@ public class CaixaController {
         return service.buscar(id);
     }
 
-    /** O perfil CAIXA recebe só os próprios caixas; o filtro {@code operador} vale para ADMIN e VENDAS. */
+    /**
+     * O perfil CAIXA recebe só os próprios caixas; o filtro {@code operador} vale para ADMIN e VENDAS.
+     * Mais recentes primeiro; o sort enviado é ignorado.
+     */
     @GetMapping
     public Page<CaixaResumo> listar(@RequestParam(required = false) StatusCaixa status,
                                     @RequestParam(required = false) String operador,
-                                    @PageableDefault(size = 20) Pageable pageable) {
-        return service.listar(status, operador, pageable);
+                                    @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return service.listar(status, operador, Paginacao.semOrdenacao(pageable));
     }
 }
