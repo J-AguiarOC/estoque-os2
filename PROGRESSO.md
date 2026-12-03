@@ -352,5 +352,70 @@ Testes: backend 285, sem falhas, 1 ignorado (eram 260). Frontend 140, sem falhas
 - Imprimir o cupom na impressora térmica real da loja: a altura é estimada, e o driver pode ter margens próprias.
 - A tela de relatórios não foi aberta num navegador nesta etapa (só `tsc`, testes e build). Passar por ela na próxima demonstração.
 
+## Etapa 7: Implantação (concluída em 2026-12-02, branch `etapa7/implantacao`, criada a partir de `etapa5/interface`)
+
+Pedido: frontend no Docker, servido pelo Caddy; validar com `docker compose up -d --build` e um `.env` de teste; README e Guia de Implantação; testar backup e restauração. Pronto quando o sistema completo sobe com um único comando e a restauração foi testada. Configuração do Caddy conforme decidido na 5A.
+
+O que mudou:
+- **`Dockerfile.proxy`**: `node:22-alpine` roda `npm ci` e `npm run build` (tsc + Vite); `caddy:2-alpine` recebe o `dist/` em `/srv` e o `Caddyfile`.
+- **Compose**: o `proxy` passa a ser construído e só sobe depois da API saudável. O `Caddyfile` sai do bind mount e vai para a imagem; HTTP/3 (443/udp) liberado.
+- **`Caddyfile`**:
+  - `/api/*`, `/actuator/health`, `/swagger-ui*` e `/v3/api-docs*` vão para `app:8080`, sem mexer nos cabeçalhos da API (o comprovante mantém a CSP própria);
+  - `/assets/*` com cache de 1 ano (`immutable`) só nos arquivos que existem; asset inexistente dá 404, nunca o `index.html`;
+  - o resto usa `try_files {path} /index.html`, com `no-cache`, CSP, `nosniff` e `Referrer-Policy: no-referrer`.
+- **`.dockerignore`**: tira do contexto do build o `.env` (e `.env.*`), `node_modules`, `dist`, documentos e `Comprovantes/`. O `.gitignore` passa a ignorar `.env.*` (menos o `.env.example`).
+- **`scripts/backup.sh`**:
+  - aceita `ENV_FILE` e `COMPOSE_PROJECT_NAME` (banco de teste);
+  - grava num `.parcial` e só renomeia depois de `gzip -t`;
+  - nome com segundos;
+  - `--no-owner`.
+- **`scripts/restaurar.sh`** (novo):
+  - confere o arquivo e pede `RESTAURAR` (ou `CONFIRMAR=sim`);
+  - faz backup de segurança e para a API;
+  - `DROP DATABASE ... WITH (FORCE)`, `CREATE`, carga com `ON_ERROR_STOP`;
+  - sobe a API com `--wait`.
+- **Docs**: `docs/guia-implantacao.md` (novo), README e CLAUDE.md.
+
+### Validação (Docker Desktop 29.9, projeto `estoque-teste`, `.env` de teste fora do repositório)
+A stack antiga `estoque-os2` e o volume dela não foram tocados.
+- **Um comando**: `docker compose up -d --build --wait` subiu db → app → proxy, todos `healthy`. O primeiro build levou 5,5 min.
+- **Flyway V1–V9 no PostgreSQL 16.16**: todas aplicadas (antes só testadas no H2, pendência das etapas 4 a 6).
+- **Proxy**:
+  - `/`, `/venda` e `/relatorios` dão 200 com a CSP; asset com hash dá 200 `immutable`; asset inexistente dá 404 sem cache;
+  - `/api/me` dá 401 sem desafio e 200 com Basic; `/actuator/health`, `/swagger-ui.html` (302) e `/v3/api-docs` respondem;
+  - HTTP dá 308 para HTTPS;
+  - `caddy validate` aceita a configuração; o log não tem erros.
+- **API no PostgreSQL, pela HTTPS do Caddy**:
+  - `scripts/dados-demo.sh` (com `API=https://localhost`) carregou os dados;
+  - vendas com pagamento misto e troco; devolução parcial (o saldo 200 − 10 + 2 = 192 confere);
+  - comprovante;
+  - os relatórios de vendas (período, formas, operadores, produtos, devoluções, caixas), a Curva ABC, o valor do estoque, o baixo estoque e o CSV responderam 200. As consultas com `cast(... as LocalDate)` e `CASE` agora rodaram no PostgreSQL também.
+- **Navegador**: Chrome headless dirigido pelo protocolo de depuração, com login pela tela, F5 em `/venda`, `/caixa`, `/vendas`, `/clientes`, `/produtos` e `/relatorios`. **Zero violações de CSP.** O comprovante no iframe `srcdoc` recebe o `<style>` e mostra "SEM VALOR FISCAL".
+- `mvn test`: 285, sem falhas, 1 ignorado (o código Java não mudou).
+
+### Teste de backup e restauração (banco de teste)
+1. Dados criados pela API: 6 produtos, 2 vendas, 1 devolução e o caixa aberto. Retrato tirado com `pg_dump --data-only`.
+2. `scripts/backup.sh`: 8 KB.
+3. Mudanças depois do backup: 1 venda, 1 produto e 1 sangria.
+4. **Recusas**: confirmação errada, arquivo inexistente e gzip corrompido. O script sai com 1 e o banco fica intacto (conferido pelo dump).
+5. **Restauração** (`CONFIRMAR=sim scripts/restaurar.sh`): 1 min 33 s. O dump de dados ficou **idêntico, byte a byte**, ao retrato do passo 1.
+6. **A aplicação voltou**:
+   - login funcionando;
+   - o produto novo sumiu e os saldos voltaram;
+   - a venda seguinte recebeu o **nº 3** (a sequência veio no backup, sem lacuna);
+   - o backup de segurança do passo 1 do script contém o estado com as mudanças.
+7. Repetido com a versão final dos scripts: mesmo resultado (dump idêntico).
+
+### Decisões
+- **Caddyfile dentro da imagem** (era bind mount): a imagem do proxy é o que vai para produção, inteira. Mudar o Caddyfile exige `docker compose up -d --build proxy` (está no guia).
+- **Sem HSTS por enquanto**: com `DOMAIN=localhost` ele ficaria gravado no navegador de quem testa. Acrescentar ao bloco do frontend quando o domínio real estiver no ar.
+- **Restauração apaga e recria o banco**, em vez de restaurar por cima: um dump sobre tabelas existentes mistura dados. Por isso faz o backup de segurança antes e pede confirmação.
+- **Node 22 no build**, igual à máquina de dev (o `react-router` está na 7 por causa do Node; ver 5A).
+
+### Pendências
+- Instalar no servidor da loja com o domínio real, conferir a emissão do certificado e agendar o backup no cron com cópia para fora do servidor (`docs/guia-implantacao.md`).
+- HSTS no Caddy depois do domínio real.
+- O teste da restauração usou um banco pequeno. Repetir com uma cópia do banco de produção, quando houver, para medir o tempo.
+
 ## Próximo passo
-Rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real. Depois, seguir o roteiro de etapas.
+Etapa 8 (homologação): `docs/manual-operador.md` e `docs/checklist-homologacao.md`. Antes ou junto, rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real, já no ambiente Docker.

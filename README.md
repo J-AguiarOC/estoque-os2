@@ -1,16 +1,15 @@
 # Estoque & Ordens de Serviço
 
-API REST de gestão de estoque e ordens de serviço. Spring Boot 3.5 · Java 25 · Spring Data JPA · Flyway · PostgreSQL (H2 em dev) · JUnit 5 · Docker.
+Gestão de estoque, ordens de serviço e PDV: API REST e interface web. Spring Boot 3.5 · Java 25 · Spring Data JPA · Flyway · PostgreSQL (H2 em dev) · JUnit 5 · React + TypeScript + Vite · Caddy · Docker.
 
 ## Como rodar
 
-**Antes de tudo (Docker):** copie `.env.example` para `.env` e preencha `DB_USER`, `DB_PASSWORD`, `ADMIN_PASSWORD` e `DOMAIN`.
-
-
-**Docker (PostgreSQL, sem precisar de Java/Maven na máquina)**
+**Sistema completo no Docker** (PostgreSQL + API + interface web com HTTPS; não precisa de Java, Maven nem Node na máquina). Copie `.env.example` para `.env`, preencha `DB_USER`, `DB_PASSWORD`, `ADMIN_PASSWORD` e `DOMAIN` e rode:
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
+Abra `https://SEU-DOMINIO` (ou `https://localhost`, com aviso de certificado) e entre com `admin` e a senha do `ADMIN_PASSWORD`. O Caddy serve a interface e repassa `/api` ao Spring; a API não publica porta. Instalação no servidor, atualização, backup (`scripts/backup.sh`) e restauração (`scripts/restaurar.sh`): **[Guia de Implantação](docs/guia-implantacao.md)**.
+
 **Local com H2 em memória** (Java 25 + Maven; ou abra no IntelliJ/VS Code)
 ```bash
 mvn spring-boot:run
@@ -27,8 +26,9 @@ Testes da interface: `npm test` · checagem de tipos e build de produção: `npm
 
 **Dados de demonstração** (só dev/homologação): com o backend no ar, `bash scripts/dados-demo.sh` cria 6 produtos (5 com código de barras) e o operador `caixa1`. O roteiro de demonstração, com as etiquetas para o leitor, está em `docs/demo-pdv.html`.
 
-| O quê | URL |
+| O quê | URL (dev; no Docker, `https://SEU-DOMINIO/...`) |
 |---|---|
+| Interface web | http://localhost:5173 (dev) · `https://SEU-DOMINIO` (Docker) |
 | Swagger UI | http://localhost:8080/swagger-ui.html |
 | Health | http://localhost:8080/actuator/health |
 | Console H2 (só dev) | http://localhost:8080/h2-console — JDBC `jdbc:h2:mem:estoque`, user `sa`, senha vazia |
