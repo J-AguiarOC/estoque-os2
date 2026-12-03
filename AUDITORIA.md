@@ -14,6 +14,18 @@ Revisão estática (somente leitura) de `src/main`, `src/test`, migrações, `ap
 | Dinheiro e estoque | #38, #39, #42 | Confirmados: #38 e #39 por teste-probe vermelho, #42 por leitura de código (duplicata de venda depois de F5 em deploy). |
 | Operação | #44, #45 | A homologação vai testar restauração e usar dados de demonstração. |
 
+**Lote 1 de correção (2026-12-03, branch `correcao/lote1`): todos os bloqueadores acima foram resolvidos.**
+
+| Item | Commit | Prova |
+|---|---|---|
+| #10, #37, #26 | `7aa9923` | `ConfiguracaoProducaoTest`: sem perfil ativo o app não sobe; Swagger desligado no `prod` |
+| #9, #27, #31, #32 | `f77e872` | stack Docker de teste: logs em -03:00, banco sem porta, compose recusa `DOMAIN` vazio |
+| #38 | `7581d9b` | a unidade não muda em produto já vendido ou usado em OS (422); com só entradas, continua mudando (`DevolucaoIntegrationTest`, `QuantidadeDecimalIntegrationTest`) |
+| #39 | `81ee592` | decisão B: fora do DINHEIRO o contado do fechamento pode ser negativo (extrato com estorno); migração V10 testada em H2 e PostgreSQL 16 (`MigracaoV10Test`, `CaixaTest`, `DevolucaoIntegrationTest`) |
+| #42 | `b4c5297` | F5 com erro do servidor mantém a sessão, o carrinho e a `Idempotency-Key`; só o 401 sai; outro login apaga o rascunho do anterior (`sessao.test.ts`) |
+| #44 | `00cb36a` | restaura de uma cópia privada; em falha, mostra o backup de segurança e o comando para voltar (testado no Docker: normal, arquivo de 20 dias, dump quebrado) |
+| #45 | `82fb530` | `dados-demo.sh` contra API não local exige `CONFIRMAR_PRODUCAO=sim` e `CAIXA_SENHA`; credenciais fora da linha de comando |
+
 **Antes de usar com clientes reais:** #36 (atualizar dependências), #41 (CPF/CNPJ visíveis para todo o balcão) e #43 (sessão sem prazo em terminal compartilhado). O resto é backlog, em lotes por área.
 
 Gravidade: **alta** = explorável ou corrompe dados/valores em uso normal; **média** = falha real em cenário plausível ou lacuna que esconde regressões; **baixa** = endurecimento, borda rara ou qualidade.
@@ -70,8 +82,8 @@ Linha de base no commit `e6970c6`: `mvn test` com 285 testes, 0 falhas e 1 pulad
 | 6 | **Aberto, impacto maior** | testes só em H2; agora com V2–V9 e as consultas de caixa, venda e relatórios |
 | 7 | Parcial | vários testes usam usuários reais via `httpBasic` (`CaixaIntegrationTest`, `AuditoriaIntegrationTest`, `PerfilCaixaIntegrationTest`), mas não há teste de usuário **inativo** → 401 nem matriz perfil × rota |
 | 8 | Parcial (`4f863b8`) | `UsuarioIntegrationTest` cobre só a política de senha; faltam login duplicado (409), "último ADMIN" e desativação |
-| 9 | **Aberto** | nenhum `TZ`/`Clock` (`docker-compose.yml`, `Dockerfile`, `config/`); `OrdemServico.java:81` `LocalDateTime.now()` |
-| 10 | **Aberto** | `application.yml:5` `default: dev` |
+| 9 | Resolvido em `f77e872` (no container) | `TZ: America/Sao_Paulo` no `db` e no `app` e `-Duser.timezone` no `Dockerfile`; logs do container em -03:00. Fora do Docker, o fuso continua o da máquina. Antes: nenhum `TZ`/`Clock` (`docker-compose.yml`, `Dockerfile`, `config/`); `OrdemServico.java:81` `LocalDateTime.now()` |
+| 10 | Resolvido em `7aa9923` | sem `profiles.default`; `PerfilObrigatorio` recusa subir sem perfil ativo (`ConfiguracaoProducaoTest`) |
 | 11 | Parcial | o front manda `X-Requested-With` (`frontend/src/api/cliente.ts:70`), então a API responde 401 sem o desafio Basic e o navegador não guarda a credencial (`MeIntegrationTest:49`). O CSRF continua desligado (`SecurityConfig.java:48`) e a senha fica no `sessionStorage` (`frontend/src/auth/sessao.ts:2`): ver Lote A |
 | 12 | **Aberto** | `docker-compose.yml:7`: o app usa o superusuário `POSTGRES_USER` |
 | 13 | Parcial (`d41551d`) | o preço manual é auditado (`OrdemServicoService.java:143-155`), mas não há política de quem pode mudar o preço |
@@ -87,13 +99,13 @@ Linha de base no commit `e6970c6`: `mvn test` com 285 testes, 0 falhas e 1 pulad
 | 23 | **Aberto** | `RelatorioService.java:37,42,86`: listas inteiras em memória e total somado em Java |
 | 24 | **Aberto** | só `idx_os_status_abertura (status, data_abertura)` em `V1:31` |
 | 25 | **Aberto** | `RelatorioService.java:54-56` valida só início ≤ fim, sem limite de janela |
-| 26 | **Aberto** | `SecurityConfig.java:57` Swagger `permitAll()` |
-| 27 | **Aberto** | `docker-compose.yml:12` `127.0.0.1:5432:5432` |
+| 26 | Resolvido em `7aa9923` | perfil `prod`: `springdoc.api-docs.enabled` e `swagger-ui.enabled` em `false` (a rota continua `permitAll()`, mas não existe) |
+| 27 | Resolvido em `f77e872` | serviço `db` sem `ports` no `docker-compose.yml` (só a rede interna) |
 | 28 | **Aberto** | tags flutuantes em `docker-compose.yml:4`, `Dockerfile:4,12`, `Dockerfile.proxy:6,16` |
 | 29 | **Aberto** | sem `mem_limit`/`read_only`/`no-new-privileges`/`cap_drop` no `docker-compose.yml` |
 | 30 | **Aberto** | `docker-compose.yml:30` `ADMIN_PASSWORD` em variável de ambiente |
-| 31 | **Aberto** | `docker-compose.yml:54` `${DOMAIN:-localhost}`; `Caddyfile:6` |
-| 32 | **Aberto** | sem `umask` em `scripts/backup.sh` |
+| 31 | Resolvido em `f77e872` | `DOMAIN: ${DOMAIN:?...}`: o compose recusa subir sem `DOMAIN` no `.env` |
+| 32 | Resolvido em `f77e872` | `umask 077` no início de `scripts/backup.sh` |
 | 33 | **Aberto** | nenhum `SpyBean`/`doThrow` nos testes de serviço |
 | 34 | **Aberto** | `ApiIntegrationTest.java:148` `LocalDate.now()` |
 | 35 | **Aberto** | `ApiIntegrationTest.java:125` `POST` B-1 sem `status()`; `OrdemServicoTest` sem mudanças desde `177fd7d` |

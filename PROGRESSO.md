@@ -428,10 +428,25 @@ Auditoria delta, sem mudar código de produção: revalidação dos 35 itens ant
 - **Refutados por probe:** o bloqueio de login por IP atrás do Caddy funciona (o `X-Forwarded-For` é respeitado), e o comprovante de caixa aberto devolve 422 legível ao frontend.
 - **Automático:** npm sem vulnerabilidades; nenhum segredo no histórico do git; dependências Maven paradas em julho de 2025 (#36).
 
+## Lote 1 de correção da auditoria (2026-12-03, branch `correcao/lote1`, criada a partir de `auditoria/pre-homologacao`)
+Os 12 bloqueadores da homologação foram resolvidos, um commit por grupo, cada um com teste antes da correção. A lista de commits está na `AUDITORIA.md` ("Lote 1 de correção"). Plano: `plans/pending/2026-12-03-lote1-bloqueadores-homologacao.md`.
+- **Configuração (#10, #37, #26):** o app não sobe sem `SPRING_PROFILES_ACTIVE`. `mvn spring-boot:run` e os testes usam `dev`. O Swagger fica desligado no `prod`.
+- **Docker (#9, #27, #31, #32):**
+  - fuso de Brasília no banco e no app;
+  - o banco não publica porta;
+  - `DOMAIN` é obrigatório;
+  - o backup é gravado só para o dono.
+- **Unidade (#38):** a unidade de um produto já vendido ou usado em OS não muda (422). Produto só com entradas continua podendo mudar.
+- **Fechamento (#39, decisão B):** fora do DINHEIRO, o valor contado pode ser negativo (extrato com estorno). O DINHEIRO negativo continua recusado (agora 422, regra do domínio). A migração **V10** é em Java porque o nome do `CHECK` da V5 difere entre PostgreSQL e H2. Foi testada nos dois (PostgreSQL 16 num container descartável).
+- **F5 (#42):** um erro do servidor depois do F5 mantém a sessão, o carrinho e a chave de idempotência; só o 401 tira da sessão. Entrar com outro login apaga o rascunho do anterior.
+- **Restauração (#44):** restaura a partir de uma cópia privada do arquivo. Se falhar, informa o backup de segurança e o comando para voltar. Testada no Docker em três casos: normal, arquivo de 20 dias e dump quebrado.
+- **Dados de demonstração (#45):** contra uma API que não seja local, `dados-demo.sh` exige `CONFIRMAR_PRODUCAO=sim` e `CAIXA_SENHA`. As senhas saem da linha de comando.
+- **Testes:** `mvn test` com 293 testes (eram 285); `npm test` com 152 (eram 140); `npm run build` ok.
+
 ### Pendências
-- **Lote 1 de correção** (bloqueadores da homologação): plano em `plans/pending/2026-12-03-lote1-bloqueadores-homologacao.md`, aguardando aprovação e a decisão D1 (regra de reembolso não-dinheiro, #39).
 - Lote 2: #36 (dependências), #41 (CPF/CNPJ para o balcão) e #43 (sessão sem prazo). Depois, o backlog por área.
-- Validação no PostgreSQL (#6, #46): nenhum achado confirmado depende dela, mas os relatórios e as travas continuam testados só no H2.
+- Validação no PostgreSQL (#6, #46): fora a V10, os relatórios e as travas continuam testados só no H2.
+- Fora do Docker, o fuso continua o da máquina (#9 resolvido só no container).
 
 ## Próximo passo
-Executar o lote 1 de correção da auditoria. Depois, etapa 8 (homologação): `docs/manual-operador.md` e `docs/checklist-homologacao.md`. Antes ou junto, rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real, já no ambiente Docker.
+Lote 2 da auditoria (#36, #41, #43). Depois, etapa 8 (homologação): `docs/manual-operador.md` e `docs/checklist-homologacao.md`. Antes ou junto, rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real, já no ambiente Docker.
