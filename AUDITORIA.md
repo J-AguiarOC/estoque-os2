@@ -4,6 +4,18 @@ Revisão estática (somente leitura) de `src/main`, `src/test`, migrações, `ap
 
 **Situação (2026-12-01, após a etapa 2):** nenhum item de gravidade alta em aberto (o #1 foi resolvido). #16 resolvido; #13 e #21 parciais. Os demais itens médios e baixos continuam abertos.
 
+**Revalidação (2026-12-03, commit `e6970c6`, fim da etapa 7):** a situação atual de cada item está na seção [Revalidação](#revalidação-2026-12-03) abaixo da tabela. Itens novos (código das etapas 3–7) começam no #36. Auditoria delta: revalidação dos itens antigos, varredura automática, `/code-review high` em venda e devolução, 3 lotes de revisão (caixa, segurança e front; clientes e comprovantes; relatórios e infraestrutura) e verificação dos achados médios e altos com leitura de código e testes-probe. Nenhum achado alto sobreviveu à verificação.
+
+### Bloqueia a homologação (etapa 8)
+
+| Grupo | Itens | Por quê |
+|---|---|---|
+| Configuração de produção | #10 (+#37), #26, #27, #31, #32, #9 | Correções de uma ou poucas linhas. O #9 erra o dia do caixa e dos relatórios no container (UTC). |
+| Dinheiro e estoque | #38, #39, #42 | Confirmados: #38 e #39 por teste-probe vermelho, #42 por leitura de código (duplicata de venda depois de F5 em deploy). |
+| Operação | #44, #45 | A homologação vai testar restauração e usar dados de demonstração. |
+
+**Antes de usar com clientes reais:** #36 (atualizar dependências), #41 (CPF/CNPJ visíveis para todo o balcão) e #43 (sessão sem prazo em terminal compartilhado). O resto é backlog, em lotes por área.
+
 Gravidade: **alta** = explorável ou corrompe dados/valores em uso normal; **média** = falha real em cenário plausível ou lacuna que esconde regressões; **baixa** = endurecimento, borda rara ou qualidade.
 
 | # | Item | Arquivo | Gravidade | Correção sugerida |
@@ -43,6 +55,108 @@ Gravidade: **alta** = explorável ou corrompe dados/valores em uso normal; **mé
 | 33 | **[Teste]** `finalizarSemEstoqueSuficienteDesfazTudo...` não exercita o rollback de baixa **parcial**: as faltas são checadas antes de qualquer `aplicar`, então nunca há baixa para desfazer. O teste prova a validação prévia, não o "tudo ou nada". | `src/test/.../service/OrdemServicoIntegrationTest.java:51-65` | Baixa | Adicionar um caso em que a falha acontece **durante** as baixas (ex.: `@MockitoSpyBean` em `EstoqueService` lançando exceção no 2º item) e afirmar que o 1º saldo voltou. |
 | 34 | **[Teste]** Testes frágeis: a Curva ABC usa `LocalDate.now()` (falha perto da meia-noite, entre a gravação e a consulta), e `adminCriadoPeloBootstrap...` depende de `ADMIN_PASSWORD` **não** estar definido no ambiente de quem roda. | `src/test/.../web/ApiIntegrationTest.java:123`, `web/SecurityIntegrationTest.java:28` | Baixa | Usar um `Clock` fixo nos testes e fixar `app.bootstrap.admin.password` via `@TestPropertySource`. |
 | 35 | **[Teste]** Afirmações faltando: em `relatorioDeBaixoEstoque...` o `POST` do produto B-1 não confere o status (se falhar, o erro aparece longe dali), e `osEncerradaNaoMudaMais` só cobre `CANCELADA`, não `FINALIZADA`. | `src/test/.../web/ApiIntegrationTest.java:99-100`, `model/OrdemServicoTest.java:63-70` | Baixa | Adicionar `.andExpect(status().isCreated())` e um caso para OS finalizada. |
+
+## Revalidação (2026-12-03)
+
+Linha de base no commit `e6970c6`: `mvn test` com 285 testes, 0 falhas e 1 pulado; `npm test` com 140 testes e `npm run build` ok. Cada item foi conferido no código atual (`git log 177fd7d..HEAD -- <arquivo>` + leitura do trecho).
+
+| # | Situação | Evidência |
+|---|----------|-----------|
+| 1 | Resolvido (`acbfcf4`) | `BloqueioLoginIntegrationTest` |
+| 2 | **Aberto** | `OrdemServicoService.java:182` usa o preço de venda atual quando `precoUnitario` vem nulo, e `OrdemServico.java:151` aplica esse preço também ao item já existente |
+| 3 | **Aberto** | `OrdemServicoService.java:115-120`: trava os produtos, mas a OS é lida sem trava (`findDetalheById`) |
+| 4 | **Aberto** | `EstoqueServiceIntegrationTest.java:72,86`: ainda `catch (RuntimeException)` e `isBetween(1, 5)` |
+| 5 | **Aberto** | nenhum teste concorrente em `OrdemServicoIntegrationTest` (a venda tem um: `VendaIntegrationTest.java:284`) |
+| 6 | **Aberto, impacto maior** | testes só em H2; agora com V2–V9 e as consultas de caixa, venda e relatórios |
+| 7 | Parcial | vários testes usam usuários reais via `httpBasic` (`CaixaIntegrationTest`, `AuditoriaIntegrationTest`, `PerfilCaixaIntegrationTest`), mas não há teste de usuário **inativo** → 401 nem matriz perfil × rota |
+| 8 | Parcial (`4f863b8`) | `UsuarioIntegrationTest` cobre só a política de senha; faltam login duplicado (409), "último ADMIN" e desativação |
+| 9 | **Aberto** | nenhum `TZ`/`Clock` (`docker-compose.yml`, `Dockerfile`, `config/`); `OrdemServico.java:81` `LocalDateTime.now()` |
+| 10 | **Aberto** | `application.yml:5` `default: dev` |
+| 11 | Parcial | o front manda `X-Requested-With` (`frontend/src/api/cliente.ts:70`), então a API responde 401 sem o desafio Basic e o navegador não guarda a credencial (`MeIntegrationTest:49`). O CSRF continua desligado (`SecurityConfig.java:48`) e a senha fica no `sessionStorage` (`frontend/src/auth/sessao.ts:2`): ver Lote A |
+| 12 | **Aberto** | `docker-compose.yml:7`: o app usa o superusuário `POSTGRES_USER` |
+| 13 | Parcial (`d41551d`) | o preço manual é auditado (`OrdemServicoService.java:143-155`), mas não há política de quem pode mudar o preço |
+| 14 | **Aberto** | `V1__schema_inicial.sql:25` `NUMERIC(12,2)` × `:53` `NUMERIC(14,2)`; sem `@Max`/`@DecimalMax` nos DTOs de quantidade |
+| 15 | **Aberto** | `OrdemServicoRequest.java:16` `@Valid List<ItemOrdemServicoRequest>` sem `@Size` nem `@NotNull` no elemento |
+| 16 | Resolvido (`4f863b8`) | `UsuarioIntegrationTest.senhaAcimaDe72BytesRetorna400EmVezDe500` |
+| 17 | **Aberto** | `UsuarioService.java:62` `countByPerfilAndAtivoTrue` sem trava |
+| 18 | **Aberto** (os chamadores atuais estão corretos) | `EstoqueService.java:54-65` não confere a trava. Os 3 chamadores travam antes: `OrdemServicoService:117`, `VendaService:202`, `DevolucaoService:117` |
+| 19 | **Aberto** | `ApiExceptionHandler.java:58-61`, mesma mensagem "duplicado ou em uso" |
+| 20 | Resolvido (`bcee089`) | `PaginacaoIntegrationTest` |
+| 21 | Parcial | `MovimentacaoEstoque` ainda sem usuário; `auditoria` cobre cancelamento de OS e preços |
+| 22 | **Aberto** | `ProdutoRepository.java:32` `like concat('%', :q, '%')` sem escape |
+| 23 | **Aberto** | `RelatorioService.java:37,42,86`: listas inteiras em memória e total somado em Java |
+| 24 | **Aberto** | só `idx_os_status_abertura (status, data_abertura)` em `V1:31` |
+| 25 | **Aberto** | `RelatorioService.java:54-56` valida só início ≤ fim, sem limite de janela |
+| 26 | **Aberto** | `SecurityConfig.java:57` Swagger `permitAll()` |
+| 27 | **Aberto** | `docker-compose.yml:12` `127.0.0.1:5432:5432` |
+| 28 | **Aberto** | tags flutuantes em `docker-compose.yml:4`, `Dockerfile:4,12`, `Dockerfile.proxy:6,16` |
+| 29 | **Aberto** | sem `mem_limit`/`read_only`/`no-new-privileges`/`cap_drop` no `docker-compose.yml` |
+| 30 | **Aberto** | `docker-compose.yml:30` `ADMIN_PASSWORD` em variável de ambiente |
+| 31 | **Aberto** | `docker-compose.yml:54` `${DOMAIN:-localhost}`; `Caddyfile:6` |
+| 32 | **Aberto** | sem `umask` em `scripts/backup.sh` |
+| 33 | **Aberto** | nenhum `SpyBean`/`doThrow` nos testes de serviço |
+| 34 | **Aberto** | `ApiIntegrationTest.java:148` `LocalDate.now()` |
+| 35 | **Aberto** | `ApiIntegrationTest.java:125` `POST` B-1 sem `status()`; `OrdemServicoTest` sem mudanças desde `177fd7d` |
+
+**Resumo:** 3 resolvidos (#1, #16, #20), 5 parciais (#7, #8, #11, #13, #21) e 27 abertos. Bloqueiam a homologação por serem de configuração de produção: #10, #26, #27, #31 e #32 (correções de uma linha cada), além de #9 (fuso, que afeta o caixa e os relatórios de vendas).
+
+## Itens novos (etapas 3–7)
+
+| # | Item | Arquivo | Gravidade | Correção sugerida |
+|---|------|---------|-----------|-------------------|
+| 36 | **[Dependências]** Spring Boot 3.5.4 (julho de 2025) e as bibliotecas que ele gerencia (Tomcat 10.1.43, Spring Security 6.5.2) estão sem atualização há cerca de 16 meses. Correções de segurança publicadas desde então não estão no jar. | `pom.xml:10` | Média | Subir para o último patch 3.5.x e rodar `mvn test`. Conferir a data de fim de suporte gratuito da linha 3.5 e, se já tiver passado, planejar a migração para a 4.x. |
+| 37 | **[Config]** O H2 vai no jar de produção (escopo `runtime`). Junto com o #10, um jar iniciado sem perfil sobe com banco em memória e console H2. | `pom.xml` | Baixa | Resolver o #10 (falhar sem perfil). Opcional: deixar o H2 só num perfil Maven de desenvolvimento e de testes. |
+| 38 | **[Bug/Dinheiro]** A troca de unidade de um produto que já foi vendido quebra a devolução. `Venda.devolver` valida a quantidade devolvida contra a unidade **atual** do produto (`item.getProduto().validarQuantidade`), não contra a unidade gravada no item, e o estorno passa por `Produto.repor`, que faz a mesma validação. `Produto.preencher` permite trocar a unidade sempre que o saldo é inteiro. Exemplos: uma venda de 1,500 KG não pode mais ser cancelada depois que o produto vira UN; um item vendido como 1 UN, depois de virar KG, aceita devolver 0,5 e reembolsa metade. *Verificado: `Produto.java:110-118`.* | `model/Venda.java:256`, `model/Produto.java:110-118`, `service/DevolucaoService.java:135` | Média | Validar a quantidade devolvida contra `ItemVenda.unidade` e não revalidar a unidade no estorno de devolução, ou recusar a troca de unidade de produto que tem movimentação. Teste: vender em KG, trocar para UN, cancelar. |
+| 39 | **[Dinheiro/Caixa]** Um reembolso em PIX, débito ou crédito pode deixar negativo o valor esperado do caixa naquela forma. Só o reembolso em DINHEIRO é limitado ao que há na gaveta (`DevolucaoService.java:128`). Quando o caixa da venda já fechou, o reembolso sai do caixa aberto de quem estorna, que pode não ter recebido nada naquela forma. Como o valor contado não pode ser negativo (`Caixa.java:139`, `V5:56`), o fechamento sempre registra uma sobra que não existe. *Verificado:* o esperado negativo é intencional (`DevolucaoIntegrationTest.java:374` afirma PIX = -50), mas `Caixa.fechar` calcula `diferenca = Σcontado − Σesperado` (`Caixa.java:138-148`), e com PIX esperado -50 e contado 0 o caixa fecha com **+50 de sobra**. O teste não verifica a diferença. | `service/DevolucaoService.java:120-131`, `model/Caixa.java:138-148` | Média | Decidir a regra: limitar o reembolso de cada forma ao que o caixa recebeu nela, ou conferir as formas não-dinheiro pelo valor líquido (permitindo esperado negativo, sem contagem física). Teste com caixa da venda fechado e reembolso em débito. |
+| 40 | **[Validação]** Agrava #14 e #19 no PDV. O pedido aceita preço com até 10 dígitos inteiros e quantidade com até 12, mas `itens_venda.subtotal`, `vendas.subtotal` e `vendas.total` são `NUMERIC(14,2)`. Uma venda enorme estoura a coluna e o cliente recebe 409 "registro duplicado ou em uso". | `db/migration/V6__vendas.sql:50` | Baixa | Validar o subtotal máximo no domínio (`ItemVenda`/`Venda.registrar`) com `BusinessException`, ou apertar o `@Digits` do pedido. |
+| 41 | **[LGPD/Autorização]** `GET /api/clientes` devolve CPF/CNPJ, telefone e e-mail completos a CAIXA e VENDAS. Com `q` vazio e `size` alto, o balcão lista a base inteira; a busca por prefixo de documento (`like :doc%`) permite enumerar clientes. *Verificado (lotes A e B): `ClienteResponse.from` copia o documento sem condição; `SecurityConfig.java:68` libera GET a ADMIN/VENDAS/CAIXA.* | `dto/ClienteResponse.java`, `service/ClienteService.java:55`, `config/SecurityConfig.java:68` | Média | Documento mascarado (`***.456.789-**`) para CAIXA e VENDAS, completo só para ADMIN. Exigir `q` com 3 ou mais caracteres e limitar o `size` (ex.: 50). |
+| 42 | **[Frontend/Sessão]** Depois de um F5, qualquer erro diferente de "sem rede" na conferência da senha (502/503 durante um deploy, 500, 429) chama `apagarSessao()`, que apaga **todas** as chaves `estoque-os.*`, inclusive o rascunho da venda e a `Idempotency-Key`. Se a venda foi enviada e a resposta se perdeu, o operador refaz a venda com chave nova: duplicata e baixa dupla de estoque. *Verificado no código; a perda da resposta é cenário plausível, sem teste.* | `frontend/src/auth/AuthContext.tsx:56-62`, `auth/sessao.ts:36-44`, `paginas/venda/carrinho.ts:30` | Média | Apagar só as credenciais, e só em 401. Manter o rascunho e a chave ao entrar de novo com o mesmo usuário. Em 5xx e 429, não apagar nada. |
+| 43 | **[Frontend/Credencial]** Agrava #11. A senha fica no `sessionStorage` sem prazo: o F5 reinicia o contador de inatividade (`ultimoUso = agora`), e "reabrir aba fechada" no Chrome e no Edge restaura o `sessionStorage`, então um terminal compartilhado volta logado. *Verificado: `lerSessao` não confere hora nenhuma.* | `frontend/src/auth/sessao.ts:27-33`, `AuthContext.tsx:46-77`, `auth/inatividade.ts:11-12` | Média | Gravar `expiraEm` e `ultimoUso` junto com a sessão e recusar a sessão vencida no F5. Limite absoluto (ex.: turno de 12 h). A médio prazo, token de curta duração no lugar da senha. |
+| 44 | **[Backup]** `restaurar.sh` pode apagar o próprio arquivo que vai restaurar e deixar a loja com o banco vazio. O passo 1 roda o `backup.sh`, cujo `find -mtime +14 -delete` remove o arquivo pedido se ele tiver mais de 14 dias e estiver em `BACKUP_DIR`. O `DROP DATABASE` do passo 3 já rodou quando o `gunzip` do passo 4 falha. Além disso, a carga não é atômica (sem `--single-transaction`), e uma falha no meio deixa o banco pela metade, sem mensagem de recuperação. O backup de segurança do passo 1 permite recuperar à mão. *Verificado: `restaurar.sh:25,31-36`, `backup.sh:25`.* | `scripts/restaurar.sh:24-36`, `scripts/backup.sh:25` | Média | Copiar o arquivo para um temporário antes do passo 1 (ou chamar o backup sem a limpeza). Carregar com `--single-transaction`, ou num banco `estoque_novo` com troca de nome no fim. Num `trap ERR`, imprimir o caminho do backup de segurança e como voltar. |
+| 45 | **[Scripts]** `scripts/dados-demo.sh` só avisa "NUNCA em produção" num comentário. Se a variável `API` apontar para a produção, ele cria `caixa1` com senha pública (`Balcao2026x`) e passa `admin/admin123` em `curl -u`, visível na lista de processos. Risco real na homologação (etapa 8). | `scripts/dados-demo.sh:17-19,27` | Média | Recusar quando `API` não for `localhost`, salvo `CONFIRMAR_PRODUCAO=sim`. Senha do caixa por variável obrigatória ou aleatória. |
+| 46 | **[Teste/Relatórios]** Agrava #6. Não há teste que concilie o relatório de vendas com o fechamento do caixa (vendas − reembolsos por forma, no mesmo período, com devolução parcial depois da venda e fronteira de meia-noite), e as consultas com `cast(... as LocalDate)` só rodam no H2. | `src/test/.../RelatorioVendasIntegrationTest.java` | Média | Teste de conciliação: Σ por forma do relatório = Σ esperado dos caixas do dia. Rodar os relatórios também no PostgreSQL (ver #6). |
+| 47 | **[Relatório/Valores]** Com filtro de operador, `/api/relatorios/vendas/formas` e `/periodo` atribuem o reembolso ao operador da **venda** (`d.venda.operador`), enquanto o fechamento o atribui ao caixa da **devolução** (`d.caixa`). Para o CAIXA, que só vê os próprios dados, o líquido por forma do relatório não bate com o do fechamento. Sem filtro, os totais batem. | `repository/RelatorioVendasRepository.java:60-65,162-166` | Baixa | Documentar a base de cada relatório, ou oferecer o recorte pelo caixa da devolução. |
+| 48 | **[Relatório]** Agrava #25. A janela dos relatórios de vendas não tem limite: `porProduto` carrega todos os itens vendidos para ratear em Java, e `devolucoes()`/`caixas()` carregam entidades sem paginação. `ate=+999999999-12-31` estoura em `plusDays(1)` → 500. | `service/RelatorioVendasService.java:178-181,327-337` | Baixa | Limitar o período (ex.: 366 dias, 422) e o ano máximo. |
+| 49 | **[Desempenho]** Faltam índices para os filtros de data de `devolucoes.data_hora` e `caixas.data_fechamento`. Os relatórios de devoluções e fechamentos fazem varredura completa. | `V7__devolucoes.sql:29-30`, `V5__caixa.sql:33-34` | Baixa | Migração nova com os dois índices. |
+| 50 | **[Relatório]** O ticket médio e a contagem de vendas incluem vendas canceladas (a consulta não filtra `status`). É uma decisão de definição, não erro de soma. | `repository/RelatorioVendasRepository.java:26-33`, `service/RelatorioVendasService.java:340` | Baixa | Documentar, ou calcular sobre as vendas não canceladas. |
+| 51 | **[Validação]** `POST /api/caixas/{id}/fechar` com `contagens: [null]` → NPE em `c.forma()` → 500. Mesmo padrão do #15. | `service/CaixaService.java:89-90`, `dto/FecharCaixaRequest.java:19` | Baixa | `List<@NotNull @Valid Contagem>` e teste com elemento nulo. |
+| 52 | **[Frontend/Dinheiro]** `lerDinheiro("0.500")` é lido como milhar → R$ 500,00. "1.500" = mil e quinhentos está certo em pt-BR, mas um grupo de milhar que começa em `0` nunca é válido. *Verificado: `dinheiro.ts:45`.* | `frontend/src/util/dinheiro.ts:45-47` | Baixa | Recusar `0.ddd` (e, opcionalmente, mostrar o valor lido antes de confirmar). Caso em `dinheiro.test.ts`. |
+| 53 | **[Frontend/Erros]** `enviar` usa `fetch` sem timeout: um proxy que não responde deixa o PDV "finalizando" para sempre. Uma resposta 200 com corpo que não é JSON (ex.: `index.html` do fallback do SPA) lança `SyntaxError` em vez de `ErroApi`. | `frontend/src/api/cliente.ts:78-83,109-113` | Baixa | `AbortController` (~30 s) → `ErroApi(0)` com reenvio pela mesma `Idempotency-Key`; `json()` em try/catch. |
+| 54 | **[Caddy]** Faltam `Strict-Transport-Security` (adiado de propósito na etapa 7 até o domínio real, ver `PROGRESSO.md`) e `X-Content-Type-Options` em `/assets/*` (o bloco `header` não cobre tudo). `/api` sem barra e `/actuator/info` caem no `try_files` e devolvem o `index.html` com 200. | `Caddyfile:11,18-36` | Baixa | `header` no nível do site com HSTS e nosniff; incluir `/api` e `/actuator*` no matcher, ou responder 404 antes do fallback. |
+| 55 | **[Build]** O `.dockerignore` exclui `.env` e `.env.*` só na raiz: um `frontend/.env.local` entra no contexto do `Dockerfile.proxy`, e qualquer `VITE_*` dele vai para o bundle público. | `.dockerignore:7-8`, `Dockerfile.proxy:11` | Baixa | `**/.env` e `**/.env.*`. |
+| 56 | **[Scripts]** `backup.sh` e `restaurar.sh` carregam o `.env` como shell (`. "$ENV_FILE"`). Uma senha com `$`, aspas, espaço ou `;` quebra o script ou é interpretada de outro jeito que no compose. *Suspeita: depende do valor da senha.* | `scripts/backup.sh:11`, `scripts/restaurar.sh:15` | Baixa | Ler só `DB_USER` (`grep '^DB_USER='`) ou usar `$POSTGRES_USER` dentro do container. |
+| 57 | **[Clientes]** Dois cadastros simultâneos com o mesmo documento passam no `existsByDocumento` e só o `UNIQUE` barra, com a mensagem genérica do #19. Um cliente inativo continua ocupando o documento: recadastrar dá 409 sem dizer que ele existe inativo. Nenhuma trilha de quem alterou ou inativou dado pessoal. | `service/ClienteService.java:31,41,78`, `V9__clientes.sql:14` | Baixa | Traduzir a violação do `UNIQUE` em `documentoEmUso()`, com aviso de inativo. Registrar na tabela `auditoria` a alteração e a inativação de cliente. |
+| 58 | **[Validação]** `Documento.semPontuacao` aplica `toUpperCase(Locale.ROOT)` antes do regex, então `ı`/`ſ` viram `I`/`S` e passam como letra de CNPJ alfanumérico. | `model/Documento.java:30,36,47` | Baixa | Validar `[0-9A-Za-z]` no texto original e só depois converter. |
+| 59 | **[Cupom HTML]** A CSP do cupom (`default-src 'none'; style-src 'unsafe-inline'`) não tem `sandbox` nem `frame-ancestors`, e o `nosniff` depende do padrão do Spring Security. Hoje o front abre o cupom em iframe com `sandbox` (lote A), então o risco é só de defesa em profundidade. | `web/Respostas.java:14,26-31` | Baixa | `sandbox; frame-ancestors 'self'` na CSP e `X-Content-Type-Options: nosniff` explícito. |
+| 60 | **[Caixa/Integridade]** O banco não amarra `conferencias_caixa.diferenca = valor_contado − valor_esperado`, nem os totais do caixa à soma das conferências, nem `fechado_por` no estado FECHADO. | `V5__caixa.sql:28-31,51-61` | Baixa | Migração nova com os `CHECK` (sem editar a V5). |
+| 61 | **[Teste]** Lacunas: duas sangrias simultâneas, ou sangria + fechamento (trava do caixa); injeção de fórmula no `Csv` (`= + - @ TAB CR`); escape de HTML no comprovante de fechamento (observação, operador). | `CaixaIntegrationTest`, `util/Csv.java`, `service/ComprovanteFechamento.java` | Baixa | `CsvTest`; teste com 2 threads de sangria (1 sucesso + 1 422); teste de escape com `<img onerror>` na observação. |
+| 62 | **[Caixa]** O fechamento é "cego" só na tela: o CAIXA reconstrói o esperado pelo `GET /api/vendas?caixaId=` e pelos movimentos, e a sangria acima do esperado responde 422 "maior que o dinheiro em caixa". | `service/CaixaService.java:79-83`, `model/Caixa.java:114-120` | Baixa | Documentar que é só dissuasão, ou tirar o valor da mensagem. |
+
+### Refutados na verificação (não entram como achado)
+
+| Suspeita (origem) | Como foi refutada |
+|---|---|
+| **Alta (lote C):** atrás do Caddy, o bloqueio por IP veria sempre o IP do proxy, então 20 falhas trancariam a loja inteira. | Teste-probe: 20 falhas com `X-Forwarded-For: 203.0.113.9`, depois login certo com `X-Forwarded-For: 198.51.100.7` → **200**. Com `forward-headers-strategy: framework`, o `ForwardedHeaderFilter` troca o `remoteAddr`, o que bate com a validação do #1 no Docker. |
+| **Média (lotes A e B):** o comprovante com `Accept: text/html, text/plain` (o do frontend) daria 406 em vez do erro. | Teste-probe: caixa aberto → **422 `application/problem+json`** com o `detail` legível. |
+| Corrida entre "caixa fechado" e venda (piloto) | `Venda.registrar` confere `caixa.isAberto()` depois da trava (`Venda.java:131`). |
+| Idempotência da venda (piloto) | A 2ª consulta da chave roda depois da trava do caixa (`VendaService.java:112`), então requisições gêmeas do mesmo operador se serializam. |
+
+### Testes-probe da Fase 5
+
+`ProbeAuditoriaTest` (não versionado; cópia em `plans/pending/probe-auditoria/`). Cada teste afirma o comportamento **correto**:
+- #38a vendido em KG, produto vira UN, cancelar → esperado 200, **veio 422**.
+- #38b vendido 1 UN, produto vira KG, devolver 0,5 → esperado 422, **veio 200**.
+- #39 reembolso PIX no caixa do ADMIN, fechamento → esperado diferença 0, **veio +50,00**.
+- X-Forwarded-For e comprovante: verdes (refutados, acima).
+
+PostgreSQL descartável: **não rodado**. Nenhum achado confirmado depende de semântica de banco (#38 e #39 são de regra de domínio). A validação no PostgreSQL continua no #6 e no #46 e entra num lote de correção.
+
+## Automático (2026-12-03)
+
+- **npm audit** (`frontend/`): 0 vulnerabilidades, tanto em produção (`--omit=dev`) quanto no total.
+- **Segredos no git:** o `.env` nunca foi versionado (`git log --all -- .env` vazio). Nenhuma atribuição de `PASSWORD/SECRET/TOKEN/senha` com valor literal fora do `.env.example`, dos testes e da documentação. Nenhum `.pem`, `.key`, dump ou backup versionado.
+- **Dependências Maven** (`mvn dependency:list`): Spring Boot 3.5.4, Spring Security 6.5.2, Tomcat 10.1.43, Hibernate 6.6.22, PostgreSQL JDBC 42.7.7, Flyway 11.7.2, springdoc 2.8.9. São versões de julho de 2025, sem nenhuma atualização desde então. Não há scanner de CVE instalado (decisão: sem ferramentas novas), então a recomendação é subir para o último patch da linha 3.5 e conferir se ela ainda tem suporte. Ver #36.
+- **H2 no jar de produção:** `com.h2database:h2` está com escopo `runtime` e entra no jar do perfil `prod`. Sozinho é inofensivo, mas somado ao #10 (perfil padrão `dev`) permite que o jar suba com H2 em memória e console H2 habilitado. Ver #37.
 
 ## Verificado e sem problema
 

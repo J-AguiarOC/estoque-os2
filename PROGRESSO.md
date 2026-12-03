@@ -417,5 +417,21 @@ A stack antiga `estoque-os2` e o volume dela não foram tocados.
 - HSTS no Caddy depois do domínio real.
 - O teste da restauração usou um banco pequeno. Repetir com uma cópia do banco de produção, quando houver, para medir o tempo.
 
+## Auditoria pré-homologação (2026-12-03, branch `auditoria/pre-homologacao`, criada a partir de `etapa7/implantacao`)
+Auditoria delta, sem mudar código de produção: revalidação dos 35 itens antigos, varredura automática, `/code-review high` em venda e devolução, 3 lotes de revisão (caixa, segurança e front; clientes e comprovantes; relatórios e infraestrutura) e verificação dos achados médios e altos. Resultado completo na `AUDITORIA.md`.
+- **Linha de base:** `mvn test` com 285 testes (0 falhas, 1 pulado); `npm test` com 140 testes; `npm run build` ok. Mesma contagem no fim.
+- **Itens antigos:** 3 resolvidos (#1, #16, #20), 5 parciais e 27 abertos.
+- **Itens novos:** #36–#62, sendo 9 médios e 18 baixos. Nenhum achado alto sobreviveu à verificação.
+- **Confirmados por teste-probe vermelho:**
+  - #38: trocar a unidade de um produto já vendido trava o cancelamento ou aceita devolução fracionada errada.
+  - #39: um reembolso em PIX ou cartão fora do caixa da venda gera sobra falsa no fechamento.
+- **Refutados por probe:** o bloqueio de login por IP atrás do Caddy funciona (o `X-Forwarded-For` é respeitado), e o comprovante de caixa aberto devolve 422 legível ao frontend.
+- **Automático:** npm sem vulnerabilidades; nenhum segredo no histórico do git; dependências Maven paradas em julho de 2025 (#36).
+
+### Pendências
+- **Lote 1 de correção** (bloqueadores da homologação): plano em `plans/pending/2026-12-03-lote1-bloqueadores-homologacao.md`, aguardando aprovação e a decisão D1 (regra de reembolso não-dinheiro, #39).
+- Lote 2: #36 (dependências), #41 (CPF/CNPJ para o balcão) e #43 (sessão sem prazo). Depois, o backlog por área.
+- Validação no PostgreSQL (#6, #46): nenhum achado confirmado depende dela, mas os relatórios e as travas continuam testados só no H2.
+
 ## Próximo passo
-Etapa 8 (homologação): `docs/manual-operador.md` e `docs/checklist-homologacao.md`. Antes ou junto, rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real, já no ambiente Docker.
+Executar o lote 1 de correção da auditoria. Depois, etapa 8 (homologação): `docs/manual-operador.md` e `docs/checklist-homologacao.md`. Antes ou junto, rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real, já no ambiente Docker.
