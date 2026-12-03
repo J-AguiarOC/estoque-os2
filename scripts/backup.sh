@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
 # Gera um dump compactado do banco e remove backups com mais de 14 dias.
 # Uso: BACKUP_DIR=/backup ./scripts/backup.sh
+# Outro .env ou outro projeto do compose (ex.: um banco de teste):
+#   ENV_FILE=.env.teste COMPOSE_PROJECT_NAME=estoque-teste BACKUP_DIR=/tmp/bk ./scripts/backup.sh
+# Para restaurar: scripts/restaurar.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-set -a; . ./.env; set +a          # carrega DB_USER e demais variáveis
+ENV_FILE="${ENV_FILE:-.env}"
+set -a; . "$ENV_FILE"; set +a          # carrega DB_USER e demais variáveis
 
 DEST="${BACKUP_DIR:-/backup}"
 mkdir -p "$DEST"
-ARQUIVO="$DEST/estoque_$(date +%F_%H%M).sql.gz"
+ARQUIVO="$DEST/estoque_$(date +%F_%H%M%S).sql.gz"
 
-docker compose exec -T db pg_dump -U "$DB_USER" estoque | gzip > "$ARQUIVO"
+# Grava num arquivo temporário e só renomeia se o dump terminou e o gzip está íntegro:
+# um backup que falhou no meio nunca fica com cara de backup bom.
+trap 'rm -f "$ARQUIVO.parcial"' EXIT
+docker compose --env-file "$ENV_FILE" exec -T db pg_dump -U "$DB_USER" --no-owner estoque \
+  | gzip > "$ARQUIVO.parcial"
+gzip -t "$ARQUIVO.parcial"
+mv "$ARQUIVO.parcial" "$ARQUIVO"
+
 find "$DEST" -name 'estoque_*.sql.gz' -mtime +14 -delete
 
-echo "Backup gerado: $ARQUIVO"
+echo "Backup gerado: $ARQUIVO ($(du -h "$ARQUIVO" | cut -f1))"
