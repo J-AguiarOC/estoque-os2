@@ -44,4 +44,17 @@ class ConfiguracaoProducaoTest {
                 .hasMessageContaining("SPRING_PROFILES_ACTIVE");
         assertThatCode(() -> PerfilObrigatorio.exigir(new String[] {"prod"})).doesNotThrowAnyException();
     }
+
+    @Test
+    void perfilDigitadoErradoTambemFalha() {
+        // "producao" não ativa nem o dev nem o prod: sem datasource, o Spring subiria um H2 em memória
+        for (String[] perfis : new String[][] {{"producao"}, {"Prod"}, {"dev", "prod"}}) {
+            assertThatThrownBy(() -> PerfilObrigatorio.exigir(perfis))
+                    .as(String.join(",", perfis))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("dev ou prod");
+        }
+        assertThatCode(() -> PerfilObrigatorio.exigir(new String[] {"dev"})).doesNotThrowAnyException();
+        assertThatCode(() -> PerfilObrigatorio.exigir(new String[] {"prod", "extra"})).doesNotThrowAnyException();
+    }
 }

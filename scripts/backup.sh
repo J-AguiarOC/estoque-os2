@@ -23,6 +23,7 @@ docker compose --env-file "$ENV_FILE" exec -T db pg_dump -U "$DB_USER" --no-owne
 gzip -t "$ARQUIVO.parcial"
 mv "$ARQUIVO.parcial" "$ARQUIVO"
 
-find "$DEST" -name 'estoque_*.sql.gz' -mtime +14 -delete
+# SEM_LIMPEZA=1: o restaurar.sh usa, para não apagar o arquivo antigo que está restaurando
+[ "${SEM_LIMPEZA:-}" = 1 ] || find "$DEST" -name 'estoque_*.sql.gz' -mtime +14 -delete
 
 echo "Backup gerado: $ARQUIVO ($(du -h "$ARQUIVO" | cut -f1))"

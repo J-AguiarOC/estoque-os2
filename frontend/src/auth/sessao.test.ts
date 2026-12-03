@@ -68,4 +68,18 @@ describe('manterSoDoLogin', () => {
     expect(storage.getItem('estoque-os.sessao')).toBeNull();
     expect(storage.getItem('outro-app')).toBe('fica');
   });
+
+  it('login com ponto não confunde a venda de outro operador com a sua', () => {
+    storage.setItem('estoque-os.venda.joao.op1', '{"chave":"k-joao"}');
+    manterSoDoLogin('op1');
+    expect(storage.getItem('estoque-os.venda.joao.op1')).toBeNull();
+    expect(storage.getItem('estoque-os.venda.op1')).toContain('k-1');
+  });
+
+  it('o próprio login com ponto mantém a sua venda', () => {
+    storage.setItem('estoque-os.venda.joao.op1', '{"chave":"k-joao"}');
+    manterSoDoLogin('joao.op1');
+    expect(storage.getItem('estoque-os.venda.joao.op1')).toContain('k-joao');
+    expect(storage.getItem('estoque-os.venda.op1')).toBeNull();
+  });
 });

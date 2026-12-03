@@ -20,6 +20,7 @@ CAIXA_LOGIN="${CAIXA_LOGIN:-caixa1}"
 
 if [[ "$API" =~ ^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|$) ]]; then
   CAIXA_SENHA="${CAIXA_SENHA:-Balcao2026x}" # senha do roteiro de demonstração, só na máquina local
+  SENHA_VISIVEL="$CAIXA_SENHA"
 else
   if [ "${CONFIRMAR_PRODUCAO:-}" != "sim" ]; then
     echo "Recusado: $API não é local. Estes dados criam produtos e um operador de caixa de demonstração." >&2
@@ -91,10 +92,11 @@ produto PAR-38 "Parafuso sextavado 3/8 x 3 pol" UN 0.90 1.90 20 100
 echo
 echo "Operador de caixa:"
 post /api/usuarios <<JSON
-{"login":"$CAIXA_LOGIN","nome":"Operador de Caixa","senha":"$CAIXA_SENHA","perfil":"CAIXA"}
+{"login":"$(escapar "$CAIXA_LOGIN")","nome":"Operador de Caixa","senha":"$(escapar "$CAIXA_SENHA")","perfil":"CAIXA"}
 JSON
 case "$STATUS" in
-  201) echo "  $CAIXA_LOGIN / $CAIXA_SENHA (perfil CAIXA)" ;;
+  # a senha só aparece na máquina local (a do roteiro, já pública); fora dela, quem rodou já sabe qual é
+  201) echo "  $CAIXA_LOGIN / ${SENHA_VISIVEL:-(a de CAIXA_SENHA)} (perfil CAIXA)" ;;
   409) echo "  $CAIXA_LOGIN já existe: mantido como está" ;;
   *) falhar "criação do usuário $CAIXA_LOGIN" ;;
 esac

@@ -57,9 +57,13 @@ export function apagarCredenciais(): void {
   }
 }
 
-/** Ao entrar: o que for de outro login (sessão, venda em andamento) sai; o do mesmo login fica. */
+/**
+ * Ao entrar: o que for de outro login (sessão, venda em andamento) sai; o do mesmo login fica.
+ * As chaves por login são "estoque-os.<tipo>.<login>", e o login pode ter ponto: compara o login inteiro,
+ * não o fim da chave ("estoque-os.venda.joao.op1" não é do "op1").
+ */
 export function manterSoDoLogin(login: string): void {
-  apagarChaves((k) => !k.endsWith(`.${login}`));
+  apagarChaves((k) => /^estoque-os\.[^.]+\.(.+)$/.exec(k)?.[1] !== login);
 }
 
 /**

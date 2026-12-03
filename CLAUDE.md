@@ -14,6 +14,7 @@ API REST em Spring Boot 3.5 · **Java 25** · Spring Data JPA · Flyway · Sprin
 - Docker (perfil `prod`, PostgreSQL + API + Caddy HTTPS com a interface): `docker compose up -d --build` — exige `.env` (ver `.env.example`: `DB_USER`, `DB_PASSWORD`, `ADMIN_PASSWORD`, `DOMAIN`). O app não publica porta; acesso só pelo Caddy. Passo a passo em `docs/guia-implantacao.md`.
 - Swagger: `/swagger-ui.html` · Health: `/actuator/health` · Console H2 (dev, ADMIN): `/h2-console`
 - Backup e restauração do banco: `scripts/backup.sh` e `scripts/restaurar.sh` (aceitam `ENV_FILE` e `COMPOSE_PROJECT_NAME` para um banco de teste)
+- Testes dos scripts (docker e curl falsos, sem Docker): `bash scripts/teste-scripts.sh`
 - Frontend (`frontend/`): `npm run dev` (5173, proxy `/api` → 8080), `npm test` (vitest), `npm run build` (`tsc` strict + Vite)
 
 ## Arquitetura
@@ -33,7 +34,7 @@ Camadas em `com.estoque`: `web` (controllers + `ApiExceptionHandler`) → `servi
 ## Regras do projeto
 
 - Estoque só muda pelo `EstoqueService`, travando a linha do produto (vários produtos: travar em ordem de id).
-- Schema só por Flyway (`ddl-auto: none`): nunca editar migração já aplicada; criar `src/main/resources/db/migration/V[n]__nome.sql`. SQL deve rodar em PostgreSQL e em H2 (`MODE=PostgreSQL`).
+- Schema só por Flyway (`ddl-auto: none`): nunca editar migração já aplicada; criar `src/main/resources/db/migration/V[n]__nome.sql`. SQL deve rodar em PostgreSQL e em H2 (`MODE=PostgreSQL`). Exceção: quando o SQL não pode ser o mesmo nos dois (ex.: restrição sem nome, cujo nome gerado difere), migração Java em `src/main/java/db/migration/V[n]__Nome.java` (ver V10), com teste próprio no padrão do `MigracaoV10Test`. A numeração é uma só para as duas pastas.
 - A API devolve DTOs (records), nunca entidades. `open-in-view` desligado: carregar associações no serviço (ex.: `@EntityGraph`).
 - Erros passam pelo `ApiExceptionHandler` em RFC 7807: 400 validação, 404 `NotFoundException`, 409 `ConflictException`, 422 `BusinessException`.
 - Dinheiro é `BigDecimal` com 2 casas (`Dinheiro.de`).
