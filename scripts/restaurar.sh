@@ -22,7 +22,7 @@ if [ "${CONFIRMAR:-}" != "sim" ]; then
 fi
 
 echo "1/5 Backup de segurança do estado atual"
-./scripts/backup.sh
+bash ./scripts/backup.sh
 
 echo "2/5 Parando a aplicação (ninguém grava durante a restauração)"
 dc stop app
