@@ -38,18 +38,22 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  # HTTPS + interface web (frontend compilado na imagem) + proxy da API. Ver Dockerfile.proxy e Caddyfile.
   proxy:
-    image: caddy:2-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile.proxy
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"                   # HTTP/3
     environment:
       DOMAIN: ${DOMAIN:-localhost}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
+      - caddy_data:/data                # certificados: não apagar este volume
       - caddy_config:/config
     restart: unless-stopped
 

@@ -1,0 +1,18 @@
+# syntax=docker/dockerfile:1
+# Imagem do proxy: o Caddy com a interface web (frontend/) já compilada em /srv.
+# O Caddyfile vai dentro da imagem: depois de editá-lo, rode "docker compose up -d --build".
+
+# ---------- build da interface ----------
+FROM node:22-alpine AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+# cache do npm entre builds (BuildKit)
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY frontend/ ./
+# "build" = tsc (checagem de tipos) + vite build -> dist/
+RUN npm run build
+
+# ---------- runtime ----------
+FROM caddy:2-alpine
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=frontend /frontend/dist /srv

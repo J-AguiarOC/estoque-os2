@@ -1,6 +1,39 @@
 # Com um domínio real, o Caddy obtém o certificado HTTPS automaticamente (portas 80 e 443 liberadas).
 # Com "localhost" (testes), usa certificado interno: o navegador mostrará aviso até a CA ser confiada.
+#
+# A API vai para o Spring (app:8080); todo o resto é a interface web, servida de /srv
+# (o "dist/" do frontend, copiado para a imagem pelo Dockerfile.proxy).
 {$DOMAIN:localhost} {
-    encode gzip
-    reverse_proxy app:8080
+	encode zstd gzip
+
+	# ---------- API ----------
+	# A API manda os próprios cabeçalhos (o comprovante tem CSP própria): nada é sobrescrito aqui.
+	@api path /api/* /actuator/health /swagger-ui* /v3/api-docs*
+	handle @api {
+		reverse_proxy app:8080
+	}
+
+	# ---------- interface web ----------
+	# Arquivos com hash no nome: cache de 1 ano. Arquivo inexistente dá 404 (nunca o index.html).
+	handle /assets/* {
+		root * /srv
+		@existe file
+		header @existe Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Demais caminhos: o arquivo, se existir; senão o index.html (rotas do React, F5 em /venda).
+	handle {
+		root * /srv
+		header {
+			Cache-Control "no-cache"
+			# Só scripts da própria origem: um XSS não carrega script de fora nem roda script inline.
+			# style 'unsafe-inline': o React usa style= e o comprovante (iframe srcdoc) traz <style>.
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "no-referrer"
+		}
+		try_files {path} /index.html
+		file_server
+	}
 }

@@ -3,3 +3,14 @@ target
 .idea
 .vscode
 *.iml
+# segredos nunca entram no contexto do build
+.env
+.env.*
+# o frontend é instalado e compilado dentro da imagem (Dockerfile.proxy)
+frontend/node_modules
+frontend/dist
+# documentos e arquivos locais
+docs
+Comprovantes
+*.docx
+*.md
