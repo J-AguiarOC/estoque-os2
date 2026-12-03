@@ -5,6 +5,7 @@
 #   ENV_FILE=.env.teste COMPOSE_PROJECT_NAME=estoque-teste BACKUP_DIR=/tmp/bk ./scripts/backup.sh
 # Para restaurar: scripts/restaurar.sh
 set -euo pipefail
+umask 077                              # o dump tem hashes de senha e todos os dados: só o dono lê
 cd "$(dirname "$0")/.."
 
 ENV_FILE="${ENV_FILE:-.env}"

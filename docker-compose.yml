@@ -6,10 +6,10 @@ services:
       POSTGRES_DB: estoque
       POSTGRES_USER: ${DB_USER:?Defina DB_USER no arquivo .env}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
+      TZ: America/Sao_Paulo
     volumes:
       - pgdata:/var/lib/postgresql/data
-    ports:
-      - "127.0.0.1:5432:5432"          # acessível somente pelo próprio servidor
+    # sem porta publicada: o app usa a rede interna; manutenção com `docker compose exec db psql`
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d estoque"]
       interval: 5s
@@ -28,6 +28,7 @@ services:
       DB_USER: ${DB_USER:?Defina DB_USER no arquivo .env}
       DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      TZ: America/Sao_Paulo             # dia do caixa e dos relatórios no horário da loja
     expose:
       - "8080"                          # sem porta publicada: o acesso é só pelo proxy HTTPS
     healthcheck:
@@ -51,7 +52,7 @@ services:
       - "443:443"
       - "443:443/udp"                   # HTTP/3
     environment:
-      DOMAIN: ${DOMAIN:-localhost}
+      DOMAIN: ${DOMAIN:?Defina DOMAIN no arquivo .env (localhost só para teste)}
     volumes:
       - caddy_data:/data                # certificados: não apagar este volume
       - caddy_config:/config

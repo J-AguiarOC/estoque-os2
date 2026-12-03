@@ -10,7 +10,7 @@ Um único comando, `docker compose up -d --build`, sobe três serviços:
 |---|---|---|
 | `proxy` | Caddy: HTTPS automático, a interface web (React, compilada dentro da imagem) e o repasse da API | 80 e 443, as únicas abertas |
 | `app` | API Spring Boot (Java 25). Aplica as migrações do banco (Flyway) ao subir | 8080, só na rede interna |
-| `db` | PostgreSQL 16 | 5432, só em `127.0.0.1`, para backup e manutenção |
+| `db` | PostgreSQL 16 | nenhuma (rede interna); manutenção com `docker compose exec db psql -U $DB_USER estoque` |
 
 Os serviços sobem em ordem e cada um espera o anterior ficar saudável: banco, depois API, depois proxy.
 
@@ -50,7 +50,7 @@ No proxy, `/api/*`, `/actuator/health`, `/swagger-ui*` e `/v3/api-docs*` vão pa
    | `DB_USER` | usuário do banco (ex.: `estoque_app`) |
    | `DB_PASSWORD` | senha gerada acima |
    | `ADMIN_PASSWORD` | senha inicial do usuário `admin`, com 8 caracteres ou mais. Só é usada na primeira subida, quando ainda não existe nenhum usuário |
-   | `DOMAIN` | o domínio do sistema (ex.: `pdv.minhaloja.com.br`). `localhost` só para teste |
+   | `DOMAIN` | **obrigatório**: o domínio do sistema (ex.: `pdv.minhaloja.com.br`). `localhost` só para teste |
 
    Sem `DB_USER` ou `DB_PASSWORD`, o compose se recusa a subir e diz qual falta.
 3. Suba tudo:
@@ -151,7 +151,7 @@ BACKUP_DIR=/tmp/bk-teste ./scripts/backup.sh
 CONFIRMAR=sim ./scripts/restaurar.sh /tmp/bk-teste/estoque_....sql.gz
 docker compose --env-file .env.teste down -v   # apaga o ambiente de teste e os dados dele
 ```
-As portas 80, 443 e 5432 são as mesmas da produção: no mesmo servidor, pare a produção antes (`docker compose stop` sem o `COMPOSE_PROJECT_NAME`) ou teste em outra máquina. **Nunca rode `down -v` sem o `COMPOSE_PROJECT_NAME` de teste**: o `-v` apaga o volume do banco.
+As portas 80 e 443 são as mesmas da produção: no mesmo servidor, pare a produção antes (`docker compose stop` sem o `COMPOSE_PROJECT_NAME`) ou teste em outra máquina. **Nunca rode `down -v` sem o `COMPOSE_PROJECT_NAME` de teste**: o `-v` apaga o volume do banco.
 
 ## Problemas comuns
 
@@ -161,7 +161,7 @@ As portas 80, 443 e 5432 são as mesmas da produção: no mesmo servidor, pare a
 | `502 Bad Gateway` | A API está subindo ou caiu. `docker compose ps` e `docker compose logs app`. |
 | A API não fica "healthy" | Veja `docker compose logs app`: senha do banco errada (o volume guarda a senha da primeira subida; mudar `DB_PASSWORD` depois exige mudar também no PostgreSQL) ou migração com erro. |
 | Certificado não emitido (aviso no navegador com domínio real) | DNS ainda não aponta para o servidor, ou a porta 80/443 está fechada. `docker compose logs proxy`. |
-| `port is already allocated` | Outro programa (ou outro projeto do compose) usa a 80, 443 ou 5432. |
+| `port is already allocated` | Outro programa (ou outro projeto do compose) usa a 80 ou a 443. |
 | A tela não mudou depois de atualizar | O `index.html` não fica em cache; recarregue a página (Ctrl+F5) e confira se o `--build` rodou. |
 
 Logs: `docker compose logs -f app` (API), `proxy` (acessos e certificados), `db`.
