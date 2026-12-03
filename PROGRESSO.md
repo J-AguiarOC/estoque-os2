@@ -441,12 +441,24 @@ Os 12 bloqueadores da homologação foram resolvidos, um commit por grupo, cada 
 - **F5 (#42):** um erro do servidor depois do F5 mantém a sessão, o carrinho e a chave de idempotência; só o 401 tira da sessão. Entrar com outro login apaga o rascunho do anterior.
 - **Restauração (#44):** restaura a partir de uma cópia privada do arquivo. Se falhar, informa o backup de segurança e o comando para voltar. Testada no Docker em três casos: normal, arquivo de 20 dias e dump quebrado.
 - **Dados de demonstração (#45):** contra uma API que não seja local, `dados-demo.sh` exige `CONFIRMAR_PRODUCAO=sim` e `CAIXA_SENHA`. As senhas saem da linha de comando.
-- **Testes:** `mvn test` com 293 testes (eram 285); `npm test` com 152 (eram 140); `npm run build` ok.
+- **Revisão final** (`/code-review high` da branch): corrigidos em `b6efff5`:
+  - perfil digitado errado (ex.: `producao`) também recusa subir;
+  - o aviso de falha do `restaurar.sh` vale em todos os passos;
+  - restaurar um backup antigo não o apaga;
+  - login com ponto não herda o rascunho de outro operador;
+  - `dados-demo.sh` não mostra a senha fora da máquina local.
+- **Testes:**
+  - `mvn test`: 294 testes (eram 285);
+  - `npm test`: 154 (eram 140);
+  - `npm run build`: ok;
+  - novo `bash scripts/teste-scripts.sh` (10 cenários dos scripts, com docker e curl falsos).
 
 ### Pendências
 - Lote 2: #36 (dependências), #41 (CPF/CNPJ para o balcão) e #43 (sessão sem prazo). Depois, o backlog por área.
 - Validação no PostgreSQL (#6, #46): fora a V10, os relatórios e as travas continuam testados só no H2.
 - Fora do Docker, o fuso continua o da máquina (#9 resolvido só no container).
+- Corrida rara, registrada na revisão final: a troca de unidade pode passar se acontecer no mesmo instante em que se cria uma OS com o produto, porque a criação da OS não trava o produto. Efeito: o `finalizar` dá 422 e a quantidade é corrigida na OS.
+- Javadoc fora do lugar em `OrdemServicoRepository` e `VendaRepository`: o novo `existeItemComProduto` ficou entre o comentário e o método que ele descreve.
 
 ## Próximo passo
 Lote 2 da auditoria (#36, #41, #43). Depois, etapa 8 (homologação): `docs/manual-operador.md` e `docs/checklist-homologacao.md`. Antes ou junto, rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real, já no ambiente Docker.
