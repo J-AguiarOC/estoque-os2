@@ -1,5 +1,6 @@
 package com.estoque;
 
+import com.estoque.config.PerfilObrigatorio;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
@@ -11,6 +12,8 @@ import org.springframework.data.web.config.EnableSpringDataWebSupport.PageSerial
 public class EstoqueOsApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(EstoqueOsApplication.class, args);
+        SpringApplication app = new SpringApplication(EstoqueOsApplication.class);
+        app.addListeners(new PerfilObrigatorio());
+        app.run(args);
     }
 }

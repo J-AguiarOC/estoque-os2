@@ -1,8 +1,7 @@
 spring:
   application:
     name: estoque-os
-  profiles:
-    default: dev
+  # sem perfil padrão: SPRING_PROFILES_ACTIVE é obrigatório (config/PerfilObrigatorio)
   jpa:
     open-in-view: false
     hibernate:
@@ -65,3 +64,9 @@ spring:
     hikari:
       maximum-pool-size: 10
       connection-init-sql: SET lock_timeout = '5s'
+
+springdoc:                    # Swagger só em dev: em produção não expõe o mapa da API
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
