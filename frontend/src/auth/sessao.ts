@@ -32,13 +32,41 @@ export function salvarSessao(c: Credenciais): void {
   }
 }
 
-/** Apaga as credenciais e tudo o que a aplicação guardou na aba (ex.: venda em andamento). */
-export function apagarSessao(): void {
+/** Apaga as chaves da aplicação que a condição escolher. */
+function apagarChaves(apagar: (chave: string) => boolean): void {
   try {
     for (const k of Object.keys(sessionStorage)) {
-      if (k.startsWith('estoque-os.')) sessionStorage.removeItem(k);
+      if (k.startsWith('estoque-os.') && apagar(k)) sessionStorage.removeItem(k);
     }
   } catch {
     // nada a apagar
   }
+}
+
+/** Logout: apaga as credenciais e tudo o que a aplicação guardou na aba (ex.: venda em andamento). */
+export function apagarSessao(): void {
+  apagarChaves(() => true);
+}
+
+/** Apaga só a senha salva: a venda em andamento e a chave de idempotência sobrevivem a um novo login. */
+export function apagarCredenciais(): void {
+  try {
+    sessionStorage.removeItem(CHAVE);
+  } catch {
+    // nada a apagar
+  }
+}
+
+/** Ao entrar: o que for de outro login (sessão, venda em andamento) sai; o do mesmo login fica. */
+export function manterSoDoLogin(login: string): void {
+  apagarChaves((k) => !k.endsWith(`.${login}`));
+}
+
+/**
+ * Depois de um F5, a senha salva é conferida de novo. Só um 401 (senha recusada) encerra a sessão;
+ * 429, 5xx (ex.: deploy em andamento) e falta de rede mantêm tudo, inclusive a venda em andamento e a
+ * chave de idempotência, para que um reenvio não duplique a venda (auditoria #42).
+ */
+export function acaoAposFalhaNoF5(status: number): 'manter' | 'sair' {
+  return status === 401 ? 'sair' : 'manter';
 }

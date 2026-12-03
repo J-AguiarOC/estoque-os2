@@ -3,7 +3,14 @@ import { aoNaoAutorizado, definirCredenciais, ErroApi } from '../api/cliente';
 import { buscarMe } from '../api/me';
 import type { Me } from '../api/tipos';
 import { MINUTOS_INATIVIDADE, monitorarInatividade } from './inatividade';
-import { apagarSessao, lerSessao, salvarSessao } from './sessao';
+import {
+  acaoAposFalhaNoF5,
+  apagarCredenciais,
+  apagarSessao,
+  lerSessao,
+  manterSoDoLogin,
+  salvarSessao,
+} from './sessao';
 
 interface Auth {
   usuario: Me | null;
@@ -32,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const entrar = useCallback(async (login: string, senha: string) => {
     const credenciais = { login: login.trim(), senha };
     const me = await buscarMe(credenciais);
+    manterSoDoLogin(me.login); // a venda em andamento de outro operador não fica na aba
     definirCredenciais(credenciais);
     salvarSessao(credenciais);
     setAviso(null);
@@ -55,10 +63,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch((erro: unknown) => {
         if (!vigente) return;
-        if (erro instanceof ErroApi && erro.status === 0) {
-          setAviso(erro.message); // sem rede: mantém a sessão salva para o próximo F5
+        const status = erro instanceof ErroApi ? erro.status : 0;
+        if (acaoAposFalhaNoF5(status) === 'sair') {
+          apagarCredenciais(); // a venda em andamento fica para quando o mesmo login entrar de novo
         } else {
-          apagarSessao();
+          // sem rede ou servidor indisponível: mantém a sessão salva para o próximo F5
+          setAviso(erro instanceof Error ? erro.message : 'Servidor indisponível. Tente de novo em instantes.');
         }
       })
       .finally(() => {
