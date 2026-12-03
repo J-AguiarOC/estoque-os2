@@ -10,13 +10,30 @@
 #   bash scripts/dados-demo.sh
 #   API=http://localhost:8080 ADMIN_SENHA=outra bash scripts/dados-demo.sh
 # Rodar de novo não duplica nada: o que já existe é mantido como está (409).
+# Fora de localhost (ex.: homologação), exige CONFIRMAR_PRODUCAO=sim e CAIXA_SENHA própria.
 set -euo pipefail
 
 API="${API:-http://localhost:8080}"
 ADMIN="${ADMIN:-admin}"
 ADMIN_SENHA="${ADMIN_SENHA:-admin123}"
 CAIXA_LOGIN="${CAIXA_LOGIN:-caixa1}"
-CAIXA_SENHA="${CAIXA_SENHA:-Balcao2026x}"
+
+if [[ "$API" =~ ^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?(/|$) ]]; then
+  CAIXA_SENHA="${CAIXA_SENHA:-Balcao2026x}" # senha do roteiro de demonstração, só na máquina local
+else
+  if [ "${CONFIRMAR_PRODUCAO:-}" != "sim" ]; then
+    echo "Recusado: $API não é local. Estes dados criam produtos e um operador de caixa de demonstração." >&2
+    echo "Para rodar mesmo assim (ex.: homologação), use CONFIRMAR_PRODUCAO=sim e CAIXA_SENHA=<senha forte>." >&2
+    exit 1
+  fi
+  CAIXA_SENHA="${CAIXA_SENHA:?Fora de localhost, defina CAIXA_SENHA (a senha padrão do roteiro é pública)}"
+fi
+
+# Credenciais do curl num arquivo só do dono, e não na linha de comando (visível na lista de processos).
+CREDENCIAIS=$(umask 077; mktemp)
+trap 'rm -f "$CREDENCIAIS"' EXIT
+escapar() { local s=${1//\\/\\\\}; printf '%s' "${s//\"/\\\"}"; }
+printf 'user = "%s:%s"\n' "$(escapar "$ADMIN")" "$(escapar "$ADMIN_SENHA")" > "$CREDENCIAIS"
 
 STATUS=""
 CORPO=""
@@ -24,7 +41,7 @@ CORPO=""
 # POST com o JSON da entrada padrão (o arquivo é UTF-8, então os acentos chegam certos).
 post() {
   local resposta
-  resposta=$(curl -s -w '\n%{http_code}' -u "$ADMIN:$ADMIN_SENHA" \
+  resposta=$(curl -s -w '\n%{http_code}' -K "$CREDENCIAIS" \
     -H 'Content-Type: application/json; charset=utf-8' --data-binary @- "$API$1")
   STATUS="${resposta##*$'\n'}"
   CORPO="${resposta%$'\n'*}"
