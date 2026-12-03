@@ -136,7 +136,9 @@ public class Caixa {
             BigDecimal vendas = vendasPorForma.getOrDefault(forma, Dinheiro.ZERO);
             BigDecimal esperado = forma == FormaPagamento.DINHEIRO ? dinheiroEsperado(vendas) : Dinheiro.de(vendas);
             BigDecimal contadoForma = Dinheiro.de(contado.getOrDefault(forma, Dinheiro.ZERO));
-            if (contadoForma.signum() < 0) {
+            // Fora do dinheiro o "contado" é o extrato da maquininha ou do banco, que fica negativo quando
+            // o caixa estornou mais do que recebeu naquela forma (auditoria #39). Gaveta negativa não existe.
+            if (forma == FormaPagamento.DINHEIRO && contadoForma.signum() < 0) {
                 throw new BusinessException("O valor contado em %s não pode ser negativo".formatted(forma));
             }
             conferencias.add(new ConferenciaCaixa(this, forma, esperado, contadoForma));

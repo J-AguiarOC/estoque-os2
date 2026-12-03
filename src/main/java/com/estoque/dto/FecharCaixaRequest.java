@@ -5,7 +5,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -21,6 +20,7 @@ public record FecharCaixaRequest(
 
     public record Contagem(
             @NotNull FormaPagamento forma,
-            @NotNull @PositiveOrZero @Digits(integer = 12, fraction = 2) BigDecimal valorContado) {
+            // negativo só fora do dinheiro (extrato com estorno): conferido em Caixa.fechar
+            @NotNull @Digits(integer = 12, fraction = 2) BigDecimal valorContado) {
     }
 }

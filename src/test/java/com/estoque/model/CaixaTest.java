@@ -147,13 +147,26 @@ class CaixaTest {
     }
 
     @Test
-    void valorContadoNegativoEhRecusado() {
+    void dinheiroContadoNegativoEhRecusado() {
         Caixa c = caixa("100");
 
-        assertThatThrownBy(() -> c.fechar(Map.of(FormaPagamento.PIX, v("-1")), SEM_VENDAS, "op1", null))
+        assertThatThrownBy(() -> c.fechar(Map.of(FormaPagamento.DINHEIRO, v("-1")), SEM_VENDAS, "op1", null))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("PIX");
+                .hasMessageContaining("DINHEIRO");
         assertThat(c.isAberto()).isTrue();
+    }
+
+    /** Auditoria #39: estorno em PIX de venda de outro caixa; o extrato do dia mostra -50 e confere. */
+    @Test
+    void formaQueNaoEhDinheiroAceitaContadoNegativoDoEstorno() {
+        Caixa c = caixa("0");
+
+        c.fechar(Map.of(FormaPagamento.PIX, v("-50")), Map.of(FormaPagamento.PIX, v("-50")), "op1", null);
+
+        ConferenciaCaixa pix = conferencia(c, FormaPagamento.PIX);
+        assertThat(pix.getValorEsperado()).isEqualByComparingTo("-50");
+        assertThat(pix.getValorContado()).isEqualByComparingTo("-50");
+        assertThat(c.getDiferenca()).isEqualByComparingTo("0");
     }
 
     @Test

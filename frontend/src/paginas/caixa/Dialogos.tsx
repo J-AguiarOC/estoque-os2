@@ -90,7 +90,8 @@ export function FechamentoDialogo({ caixa, aoFechado, aoFechar }: FechamentoProp
       <form className="pilha" onSubmit={enviar} noValidate>
         <p className="suave">
           Conte o dinheiro da gaveta (com o fundo de troco) e some os comprovantes de PIX e cartão. Deixe em branco o que
-          não houve. A conferência com o esperado aparece depois de fechar.
+          não houve. Se o extrato de PIX ou cartão ficou negativo por um estorno, digite com o sinal (ex.: -50,00). A
+          conferência com o esperado aparece depois de fechar.
         </p>
         <div className="form-grade">
           {FORMAS.map(({ forma, nome }) => (
@@ -100,7 +101,8 @@ export function FechamentoDialogo({ caixa, aoFechado, aoFechar }: FechamentoProp
               value={contagem[forma]}
               onChange={(e) => setContagem((c) => ({ ...c, [forma]: e.target.value }))}
               erro={erros[forma]}
-              inputMode="decimal"
+              // teclado decimal do celular não tem "-": só o dinheiro não aceita negativo
+              inputMode={forma === 'DINHEIRO' ? 'decimal' : 'text'}
               placeholder="0,00"
             />
           ))}

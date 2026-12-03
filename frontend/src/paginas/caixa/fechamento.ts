@@ -19,7 +19,7 @@ export function montarFechamento(
   const contagens: FecharCaixaRequest['contagens'] = [];
   for (const { forma } of FORMAS) {
     const texto = contagem[forma].trim();
-    const centavos = texto === '' ? 0 : lerDinheiro(texto);
+    const centavos = texto === '' ? 0 : lerContado(forma, texto);
     if (centavos === null) erros[forma] = 'Valor em reais, por exemplo 150,00';
     else contagens.push({ forma, valorContado: centavosParaApi(centavos) });
   }
@@ -27,6 +27,17 @@ export function montarFechamento(
   if (obs.length > 255) erros.observacao = 'Até 255 caracteres';
   if (Object.keys(erros).length > 0) return { req: null, erros };
   return { req: { contagens, ...(obs && { observacao: obs }) }, erros };
+}
+
+/**
+ * Fora do dinheiro o contado é o extrato (maquininha, banco), que fica negativo quando o caixa estornou mais
+ * do que recebeu na forma. Gaveta negativa não existe: no DINHEIRO o sinal é recusado (a API também recusa).
+ */
+function lerContado(forma: FormaPagamento, texto: string): number | null {
+  const negativo = forma !== 'DINHEIRO' && texto.startsWith('-');
+  const centavos = lerDinheiro(negativo ? texto.slice(1) : texto);
+  if (centavos === null || !negativo) return centavos;
+  return centavos === 0 ? 0 : -centavos;
 }
 
 export interface ResumoCaixa {

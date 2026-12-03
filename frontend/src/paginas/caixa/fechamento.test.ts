@@ -22,9 +22,21 @@ describe('montarFechamento', () => {
   });
 
   it('valor inválido aponta a forma e não monta o pedido', () => {
-    const { req, erros } = montarFechamento({ ...CONTAGEM_VAZIA, DEBITO: '12,345', CREDITO: '-5' }, '');
+    const { req, erros } = montarFechamento({ ...CONTAGEM_VAZIA, DEBITO: '12,345', DINHEIRO: '-5' }, '');
     expect(req).toBeNull();
-    expect(Object.keys(erros).sort()).toEqual(['CREDITO', 'DEBITO']);
+    expect(Object.keys(erros).sort()).toEqual(['DEBITO', 'DINHEIRO']);
+  });
+
+  it('fora do dinheiro aceita contado negativo (extrato com estorno)', () => {
+    const { req, erros } = montarFechamento({ ...CONTAGEM_VAZIA, PIX: '-50,00', CREDITO: '- 1.200,10' }, '');
+    expect(erros).toEqual({});
+    expect(req?.contagens).toContainEqual({ forma: 'PIX', valorContado: -50 });
+    expect(req?.contagens).toContainEqual({ forma: 'CREDITO', valorContado: -1200.1 });
+  });
+
+  it('sinal sozinho ou duplicado é inválido', () => {
+    const { erros } = montarFechamento({ ...CONTAGEM_VAZIA, PIX: '-', DEBITO: '--5' }, '');
+    expect(Object.keys(erros).sort()).toEqual(['DEBITO', 'PIX']);
   });
 });
 

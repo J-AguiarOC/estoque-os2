@@ -316,8 +316,10 @@ class CaixaIntegrationTest extends IntegrationTestBase {
         fechar(caixa, OP1, "[]")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.erros.contagens").exists());
+        // negativo só fora do dinheiro (auditoria #39): a gaveta negativa é regra do domínio, 422
         fechar(caixa, OP1, "[{\"forma\":\"DINHEIRO\",\"valorContado\":-1}]")
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(containsString("DINHEIRO")));
 
         assertThat(caixasAbertos()).isEqualTo(1);
     }

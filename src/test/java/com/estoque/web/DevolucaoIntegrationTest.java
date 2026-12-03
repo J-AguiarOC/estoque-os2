@@ -389,10 +389,13 @@ class DevolucaoIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.devolucoes[0].caixaId").value(caixaAdmin));
         assertSaldo(parafuso, "10");
 
-        // o caixa já fechado não muda; o do ADMIN fecha com o estorno de PIX
-        JsonNode fechado = corpo(fechar(caixaAdmin, ADMIN, "[{\"forma\":\"DINHEIRO\",\"valorContado\":0}]")
+        // o caixa já fechado não muda; o do ADMIN fecha com o estorno de PIX, contado como o extrato
+        // mostra (-50), sem sobra falsa (auditoria #39)
+        JsonNode fechado = corpo(fechar(caixaAdmin, ADMIN,
+                "[{\"forma\":\"DINHEIRO\",\"valorContado\":0},{\"forma\":\"PIX\",\"valorContado\":-50}]")
                 .andExpect(status().isOk()));
         assertThat(conferenciaEsperada(fechado, "PIX")).isEqualByComparingTo("-50");
+        assertThat(fechado.get("diferenca").decimalValue()).isEqualByComparingTo("0");
     }
 
     @Test
