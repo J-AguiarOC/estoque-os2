@@ -53,6 +53,9 @@ public interface VendaRepository extends JpaRepository<Venda, Long> {
     Optional<Long> findCaixaIdById(@Param("id") Long id);
 
     /** Só os ids: os produtos são travados antes de os itens da venda serem carregados. */
+    @Query("select count(i) > 0 from ItemVenda i where i.produto.id = :produtoId")
+    boolean existeItemComProduto(@Param("produtoId") Long produtoId);
+
     @Query("select i.produto.id from ItemVenda i where i.venda.id = :vendaId")
     List<Long> findProdutoIdsByVendaId(@Param("vendaId") Long vendaId);
 

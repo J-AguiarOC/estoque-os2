@@ -79,6 +79,35 @@ class QuantidadeDecimalIntegrationTest extends IntegrationTestBase {
         assertSaldo(cabo, "2");
     }
 
+    private void mudarUnidade(Long id, String sku, UnidadeMedida unidade) {
+        produtoService.atualizar(id, new ProdutoRequest(sku, "Produto " + sku, null,
+                new BigDecimal("1"), new BigDecimal("2"), null, unidade));
+    }
+
+    /** Auditoria #38: item de OS guardado em M não pode virar UN por baixo da OS. */
+    @Test
+    void unidadeDeProdutoUsadoEmOsNaoMuda() {
+        Long cabo = produto("CABO-U", "2", "5", UnidadeMedida.M);
+        entrada(cabo, "10");
+        ordemServicoService.criar(new OrdemServicoRequest("Maria", null, BigDecimal.ZERO,
+                List.of(new ItemOrdemServicoRequest(cabo, new BigDecimal("2"), null))));
+
+        assertThatThrownBy(() -> mudarUnidade(cabo, "CABO-U", UnidadeMedida.UN))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("usado em OS");
+    }
+
+    /** Guarda da regra do #38: produto só com entradas continua podendo mudar de unidade. */
+    @Test
+    void unidadeDeProdutoSoComEntradasPodeMudar() {
+        Long id = produto("UN-U", "1", "2", UnidadeMedida.UN);
+        entrada(id, 5);
+
+        mudarUnidade(id, "UN-U", UnidadeMedida.KG);
+
+        assertThat(produtoService.buscar(id).unidade()).isEqualTo(UnidadeMedida.KG);
+    }
+
     @Test
     void osRecusaFracaoEmProdutoUN() {
         Long id = produto("UN-1", "1", "2", UnidadeMedida.UN);

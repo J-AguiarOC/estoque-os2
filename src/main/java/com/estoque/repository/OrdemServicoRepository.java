@@ -22,6 +22,9 @@ public interface OrdemServicoRepository extends JpaRepository<OrdemServico, Long
     Optional<OrdemServico> findDetalheById(@Param("id") Long id);
 
     /** Só os ids (consulta escalar): não carrega Produto no contexto antes de travá-lo. */
+    @Query("select count(i) > 0 from ItemOrdemServico i where i.produto.id = :produtoId")
+    boolean existeItemComProduto(@Param("produtoId") Long produtoId);
+
     @Query("select i.produto.id from ItemOrdemServico i where i.ordemServico.id = :osId")
     List<Long> findProdutoIdsByOrdemServicoId(@Param("osId") Long osId);
 }

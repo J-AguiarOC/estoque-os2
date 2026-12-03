@@ -1,6 +1,7 @@
 package com.estoque.web;
 
 import com.estoque.dto.ProdutoRequest;
+import com.estoque.exception.BusinessException;
 import com.estoque.model.Perfil;
 import com.estoque.model.UnidadeMedida;
 import com.estoque.model.Usuario;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -118,6 +120,25 @@ class DevolucaoIntegrationTest extends IntegrationTestBase {
     }
 
     // ---------- cancelamento ----------
+
+    /** Auditoria #38: com a unidade trocada depois da venda, o estorno validava contra a unidade nova. */
+    @Test
+    void unidadeDeProdutoJaVendidoNaoMudaECancelamentoContinuaPossivel() throws Exception {
+        long fio = produtoService.criar(new ProdutoRequest("FIO-U", "Fio", null, new BigDecimal("1.00"),
+                new BigDecimal("10.00"), null, UnidadeMedida.KG)).id();
+        entrada(fio, "10");
+        abrirCaixa(OP1, "0");
+        long id = vender(OP1, itemEPagamentos(fio, "1.5", "[{\"forma\":\"DINHEIRO\",\"valor\":15}]")).get("id").asLong();
+        entrada(fio, "0.5"); // saldo inteiro (9): antes, a troca de unidade era aceita
+
+        assertThatThrownBy(() -> produtoService.atualizar(fio, new ProdutoRequest("FIO-U", "Fio", null,
+                new BigDecimal("1.00"), new BigDecimal("10.00"), null, UnidadeMedida.UN)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("já foi vendido");
+
+        cancelar(id, ADMIN, "{\"motivo\":\"Cliente desistiu\"}").andExpect(status().isOk());
+        assertSaldo(fio, "10.5");
+    }
 
     @Test
     void cancelamentoDevolveOEstoqueComEntradaLigadaAVendaSemApagarAVenda() throws Exception {

@@ -7,7 +7,10 @@ import com.estoque.exception.ConflictException;
 import com.estoque.exception.NotFoundException;
 import com.estoque.model.AcaoAuditada;
 import com.estoque.model.Produto;
+import com.estoque.model.UnidadeMedida;
+import com.estoque.repository.OrdemServicoRepository;
 import com.estoque.repository.ProdutoRepository;
+import com.estoque.repository.VendaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -19,10 +22,15 @@ import java.math.BigDecimal;
 public class ProdutoService {
 
     private final ProdutoRepository produtos;
+    private final VendaRepository vendas;
+    private final OrdemServicoRepository ordens;
     private final AuditoriaService auditoria;
 
-    public ProdutoService(ProdutoRepository produtos, AuditoriaService auditoria) {
+    public ProdutoService(ProdutoRepository produtos, VendaRepository vendas, OrdemServicoRepository ordens,
+                          AuditoriaService auditoria) {
         this.produtos = produtos;
+        this.vendas = vendas;
+        this.ordens = ordens;
         this.auditoria = auditoria;
     }
 
@@ -56,10 +64,16 @@ public class ProdutoService {
             }
             p.definirCodigoBarras(codigo);
         }
+        UnidadeMedida unidade = req.unidade() != null ? req.unidade() : p.getUnidade(); // omitida = mantém a atual
+        if (unidade != p.getUnidade() && (vendas.existeItemComProduto(id) || ordens.existeItemComProduto(id))) {
+            // vendas e OS guardam quantidades na unidade antiga: trocar quebraria devolução, estorno e baixa
+            throw new BusinessException("Não é possível mudar a unidade de %s: o produto já foi vendido ou usado em OS"
+                    .formatted(p.getSku()));
+        }
         BigDecimal custoAnterior = p.getPrecoCusto();
         BigDecimal vendaAnterior = p.getPrecoVenda();
         p.atualizar(sku, req.nome(), req.descricao(), req.precoCusto(), req.precoVenda(), req.estoqueMinimo(),
-                req.unidade() != null ? req.unidade() : p.getUnidade()); // omitida = mantém a atual
+                unidade);
         auditarPreco(p, "precoCusto", custoAnterior, p.getPrecoCusto());
         auditarPreco(p, "precoVenda", vendaAnterior, p.getPrecoVenda());
         return ProdutoResponse.from(p); // dirty checking grava no commit
