@@ -157,7 +157,7 @@ Linha de base no commit `e6970c6`: `mvn test` com 285 testes, 0 falhas e 1 pulad
 
 ### Testes-probe da Fase 5
 
-`ProbeAuditoriaTest` (não versionado; cópia em `plans/pending/probe-auditoria/`). Cada teste afirma o comportamento **correto**:
+`ProbeAuditoriaTest` (não versionado; a cópia local em `plans/pending/probe-auditoria/` não foi versionada). Cada teste afirma o comportamento **correto**:
 - #38a vendido em KG, produto vira UN, cancelar → esperado 200, **veio 422**.
 - #38b vendido 1 UN, produto vira KG, devolver 0,5 → esperado 422, **veio 200**.
 - #39 reembolso PIX no caixa do ADMIN, fechamento → esperado diferença 0, **veio +50,00**.

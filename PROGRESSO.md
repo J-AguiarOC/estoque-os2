@@ -429,7 +429,7 @@ Auditoria delta, sem mudar código de produção: revalidação dos 35 itens ant
 - **Automático:** npm sem vulnerabilidades; nenhum segredo no histórico do git; dependências Maven paradas em julho de 2025 (#36).
 
 ## Lote 1 de correção da auditoria (2026-12-03, branch `correcao/lote1`, criada a partir de `auditoria/pre-homologacao`)
-Os 12 bloqueadores da homologação foram resolvidos, um commit por grupo, cada um com teste antes da correção. A lista de commits está na `AUDITORIA.md` ("Lote 1 de correção"). Plano: `plans/pending/2026-12-03-lote1-bloqueadores-homologacao.md`.
+Os 12 bloqueadores da homologação foram resolvidos, um commit por grupo, cada um com teste antes da correção. A lista de commits está na `AUDITORIA.md` ("Lote 1 de correção"). Plano: `plans/done/2026-12-03-lote1-bloqueadores-homologacao.md`.
 - **Configuração (#10, #37, #26):** o app não sobe sem `SPRING_PROFILES_ACTIVE`. `mvn spring-boot:run` e os testes usam `dev`. O Swagger fica desligado no `prod`.
 - **Docker (#9, #27, #31, #32):**
   - fuso de Brasília no banco e no app;
@@ -461,7 +461,7 @@ Os 12 bloqueadores da homologação foram resolvidos, um commit por grupo, cada 
 - Javadoc fora do lugar em `VendaRepository`: o `existeItemComProduto` ficou entre o comentário e o método que ele descreve (no `OrdemServicoRepository` já corrigido na etapa 8A).
 
 ## Etapa 8A: Ordens de serviço, usuários e auditoria (concluída em 2026-12-04, branch `etapa8/os-usuarios-auditoria`, criada a partir de `main`; plano aprovado)
-As três telas que estavam "em construção" agora funcionam de ponta a ponta, e os achados da auditoria nessas áreas foram fechados. Plano: `plans/pending/2026-12-04-os-usuarios-auditoria.md`.
+As três telas que estavam "em construção" agora funcionam de ponta a ponta, e os achados da auditoria nessas áreas foram fechados. Plano: `plans/done/2026-12-04-os-usuarios-auditoria.md`.
 - **Commits:**
   - `b0146e4` OS: cliente do cadastro, travas, preço só do ADMIN, filtros e via impressa (migração **V11**: `cliente_id`, índices `idx_os_cliente` e `idx_os_abertura`, `valor_total` em NUMERIC(14,2));
   - `bfa4370` usuários: editar nome e perfil, trava do último ADMIN e trilha na auditoria;

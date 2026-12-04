@@ -7,3 +7,7 @@ target/
 !.env.example
 frontend/node_modules/
 frontend/dist/
+
+# Arquivos de trabalho do Word e impressões de teste
+~$*
+Comprovantes/
