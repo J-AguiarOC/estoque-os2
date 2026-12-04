@@ -1,5 +1,6 @@
 package com.estoque.model;
 
+import com.estoque.exception.BusinessException;
 import com.estoque.util.Dinheiro;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -52,6 +53,9 @@ public class ItemOrdemServico {
         this.quantidade = produto.validarQuantidade(quantidade);
         this.precoUnitario = Dinheiro.de(precoUnitario);
         this.subtotal = Dinheiro.de(this.precoUnitario.multiply(this.quantidade));
+        if (this.subtotal.compareTo(OrdemServico.VALOR_MAXIMO) > 0) {
+            throw new BusinessException("Subtotal da peça %s acima do máximo permitido".formatted(produto.getSku()));
+        }
     }
 
     public Long getId() { return id; }

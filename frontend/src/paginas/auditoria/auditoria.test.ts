@@ -62,6 +62,13 @@ describe('filtros', () => {
     expect(p.toString()).toBe('page=1&size=50&acao=STATUS_USUARIO&usuario=admin');
   });
 
+  it('o nº do registro só vai junto com o tipo (com "Todos" ele some da tela)', () => {
+    const f = { acao: '' as const, usuario: '', de: '', ate: '', entidade: '', entidadeId: '5' };
+    expect(paramsAuditoria(f, 0).has('entidadeId')).toBe(false);
+    expect(erroFiltroAuditoria({ ...f, entidadeId: 'x' })).toBeNull();
+    expect(paramsAuditoria({ ...f, entidade: 'VENDA' }, 0).get('entidadeId')).toBe('5');
+  });
+
   it('período invertido e id com letras são recusados', () => {
     expect(erroFiltroAuditoria({ acao: '', usuario: '', de: '2026-12-05', ate: '2026-12-01', entidade: '', entidadeId: '' })).toBeTruthy();
     expect(erroFiltroAuditoria({ acao: '', usuario: '', de: '', ate: '', entidade: 'VENDA', entidadeId: '1a' })).toBeTruthy();

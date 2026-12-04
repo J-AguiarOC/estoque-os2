@@ -226,6 +226,16 @@ class OrdemServicoIntegrationTest extends IntegrationTestBase {
                 .isInstanceOf(CampoInvalidoException.class);
     }
 
+    @Test
+    void buscaPorNomeTrataCuringasComoTexto() {
+        Long cem = ordemServicoService.criar(new OrdemServicoRequest("Oficina 100% Auto", null, null, List.of())).id();
+        ordemServicoService.criar(new OrdemServicoRequest("Maria", null, null, List.of()));
+
+        assertThat(ids(filtro(null, "%", null, null, null))).containsExactly(cem);
+        assertThat(ids(filtro(null, "_", null, null, null))).isEmpty();
+        assertThat(ids(filtro(null, "!", null, null, null))).isEmpty();
+    }
+
     /**
      * AUDITORIA #5: duas OS disputam os mesmos produtos (itens em ordem inversa) e são finalizadas ao mesmo
      * tempo. Sem deadlock: uma conclui, a outra vê o saldo já baixado e recebe a lista do que falta.

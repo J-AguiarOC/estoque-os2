@@ -151,7 +151,7 @@ export function TelaOrdens() {
       {consulta.dados && <Paginacao pagina={consulta.dados.page} aoMudar={setPagina} />}
 
       {nova && <FormOrdemDialogo aoSalvar={criada} aoFechar={() => setNova(false)} />}
-      {aberta !== null && <DetalheOrdem id={aberta} aoFechar={() => abrir(null)} aoMudar={consulta.recarregar} />}
+      {aberta !== null && <DetalheOrdem key={aberta} id={aberta} aoFechar={() => abrir(null)} aoMudar={consulta.recarregar} />}
     </section>
   );
 }

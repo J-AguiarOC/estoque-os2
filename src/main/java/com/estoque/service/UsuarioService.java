@@ -136,8 +136,9 @@ public class UsuarioService {
         return login.trim().toLowerCase(Locale.ROOT);
     }
 
+    /** Trava a linha (ver {@link UsuarioRepository#findByIdForUpdate}); depois dos ADMINs, quando eles são travados. */
     private Usuario obter(Long id) {
-        return usuarios.findById(id)
+        return usuarios.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("Usuário %d não encontrado".formatted(id)));
     }
 }

@@ -119,6 +119,41 @@ class UsuarioIntegrationTest extends IntegrationTestBase {
         }
     }
 
+    /**
+     * Troca de senha (lenta: BCrypt) ao mesmo tempo que a troca de perfil. Sem travar a linha do usuário, a
+     * transação da senha gravaria por cima o perfil antigo, que ela leu antes. Com a trava, as duas valem.
+     */
+    @Test
+    void trocaDeSenhaSimultaneaNaoDesfazATrocaDePerfil() throws Exception {
+        for (int rodada = 0; rodada < 3; rodada++) {
+            jdbc.execute("DELETE FROM usuarios WHERE login <> 'admin'");
+            long id = criarComPerfil("joao", "VENDAS");
+            java.util.concurrent.CountDownLatch largada = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+            try {
+                java.util.concurrent.Future<Integer> senha = pool.submit(() -> {
+                    largada.await();
+                    return mvc.perform(put("/api/usuarios/{id}/senha", id).with(ADMIN)
+                                    .contentType(MediaType.APPLICATION_JSON).content("{\"senha\":\"Outra2026Senha\"}"))
+                            .andReturn().getResponse().getStatus();
+                });
+                java.util.concurrent.Future<Integer> perfil = pool.submit(() -> {
+                    largada.await();
+                    Thread.sleep(20); // a senha lê primeiro e fica no BCrypt
+                    return editar(id, "João", "CAIXA", "admin", "admin123").andReturn().getResponse().getStatus();
+                });
+                largada.countDown();
+                org.assertj.core.api.Assertions.assertThat(senha.get(30, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(204);
+                org.assertj.core.api.Assertions.assertThat(perfil.get(30, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+            } finally {
+                pool.shutdownNow();
+            }
+            org.assertj.core.api.Assertions.assertThat(
+                    jdbc.queryForObject("SELECT perfil FROM usuarios WHERE id = ?", String.class, id)).isEqualTo("CAIXA");
+            mvc.perform(get("/api/me").with(httpBasic("joao", "Outra2026Senha"))).andExpect(status().isOk());
+        }
+    }
+
     @Test
     void adminNaoSeDesativaNemSeRebaixa() throws Exception {
         criarComPerfil("chefe", "ADMIN"); // não é o último, e mesmo assim é recusado

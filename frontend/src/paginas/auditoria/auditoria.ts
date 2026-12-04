@@ -90,7 +90,7 @@ export function filtroDaUrl(url: URLSearchParams, hoje: Date): FiltroAuditoria {
 
 export function erroFiltroAuditoria(f: FiltroAuditoria): string | null {
   if (f.de && f.ate && f.de > f.ate) return 'A data inicial deve ser anterior ou igual à final.';
-  if (f.entidadeId.trim() && !/^\d+$/.test(f.entidadeId.trim())) return 'O número do registro tem só dígitos.';
+  if (f.entidade && f.entidadeId.trim() && !/^\d+$/.test(f.entidadeId.trim())) return 'O número do registro tem só dígitos.';
   return null;
 }
 
@@ -100,7 +100,10 @@ export function paramsAuditoria(f: FiltroAuditoria, pagina: number, tamanho = 50
   if (f.usuario.trim()) p.set('usuario', f.usuario.trim().toLowerCase());
   if (f.de) p.set('de', f.de);
   if (f.ate) p.set('ate', f.ate);
-  if (f.entidade) p.set('entidade', f.entidade);
-  if (f.entidadeId.trim()) p.set('entidadeId', f.entidadeId.trim());
+  // o nº só vale junto com o tipo de registro (com "Todos", o campo some da tela)
+  if (f.entidade) {
+    p.set('entidade', f.entidade);
+    if (f.entidadeId.trim()) p.set('entidadeId', f.entidadeId.trim());
+  }
   return p;
 }

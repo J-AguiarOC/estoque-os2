@@ -15,7 +15,15 @@ import { formatarDinheiro, lerDinheiro, paraCentavos } from '../../util/dinheiro
 import { formatarDocumento } from '../../util/documento';
 import { lerQuantidade, subtotal } from '../../util/quantidade';
 import { FormClienteDialogo } from '../clientes/FormClienteDialogo';
-import { adicionarProduto, formDeOrdem, totalDaPrevia, validarOrdem, type FormOrdem, type ItemForm } from './ordem';
+import {
+  adicionarProduto,
+  errosDaApiNaOrdem,
+  formDeOrdem,
+  totalDaPrevia,
+  validarOrdem,
+  type FormOrdem,
+  type ItemForm,
+} from './ordem';
 
 interface Props {
   /** sem OS: nova */
@@ -31,7 +39,7 @@ export function FormOrdemDialogo({ os, aoSalvar, aoFechar }: Props) {
   const [form, setForm] = useState<FormOrdem>(() => formDeOrdem(os));
   const [erros, setErros] = useState<Record<string, string>>({});
   const envio = useEnvio();
-  const api = errosDaApi(envio.erro);
+  const api = errosDaApiNaOrdem(errosDaApi(envio.erro), form);
   const erro = (campo: string) => erros[campo] ?? api[campo];
 
   const mudar = (campo: 'cliente' | 'descricaoProblema' | 'maoDeObra') => (e: { target: { value: string } }) => {
@@ -177,7 +185,7 @@ function LinhaItem({ item: i, editaPreco, erroQtd, erroPreco, aoMudar, aoRemover
             onChange={(e) => aoMudar(i.produtoId, 'preco', e.target.value)}
           />
         ) : (
-          formatarDinheiro(i.precoBase)
+          p !== null && formatarDinheiro(p)
         )}
         {erroPreco && <small className="erro-campo bloco">{erroPreco}</small>}
       </td>

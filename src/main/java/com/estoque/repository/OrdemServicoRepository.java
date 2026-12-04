@@ -19,7 +19,7 @@ public interface OrdemServicoRepository extends JpaRepository<OrdemServico, Long
 
     /**
      * Lista com filtros opcionais (nulo = todos). {@code q} vazio não filtra; senão casa parte do nome do
-     * cliente ou, se {@code numero} vier, o número exato da OS. A ordem vem do Pageable (lista branca no
+     * cliente (com ! % _ escapados por !) ou, se {@code numero} vier, o número exato da OS. A ordem vem do Pageable (lista branca no
      * controller). Não toca nos itens.
      */
     @Query("""
@@ -27,7 +27,7 @@ public interface OrdemServicoRepository extends JpaRepository<OrdemServico, Long
             where o.dataAbertura >= :inicio and o.dataAbertura < :fim
               and (:status is null or o.status = :status)
               and (:clienteId is null or o.clienteId = :clienteId)
-              and (:q = '' or lower(o.cliente) like lower(concat('%', :q, '%'))
+              and (:q = '' or lower(o.cliente) like lower(concat('%', :q, '%')) escape '!'
                    or (:numero is not null and o.id = :numero))
             """)
     Page<OrdemServico> buscar(@Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim,

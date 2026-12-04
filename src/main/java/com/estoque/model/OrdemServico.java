@@ -155,7 +155,13 @@ public class OrdemServico {
         this.valorTotal = itens.stream()
                 .map(ItemOrdemServico::getSubtotal)
                 .reduce(this.valorMaoDeObra, BigDecimal::add);
+        if (this.valorTotal.compareTo(VALOR_MAXIMO) > 0) {
+            throw new BusinessException("Total da OS acima do máximo permitido (%s)".formatted(VALOR_MAXIMO.toPlainString()));
+        }
     }
+
+    /** Maior valor das colunas NUMERIC(14,2) do subtotal e do total: acima disso o banco recusaria (409 enganoso). */
+    public static final BigDecimal VALOR_MAXIMO = new BigDecimal("999999999999.99");
 
     /**
      * Sincroniza os itens atuais com a lista desejada (atualiza, adiciona e remove).

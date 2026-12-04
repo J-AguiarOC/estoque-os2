@@ -18,6 +18,14 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     boolean existsByLogin(String login);
 
     /**
+     * Trava a linha do usuário. Toda alteração de usuário passa por aqui: sem isso, uma troca de senha
+     * simultânea a uma troca de perfil gravaria por cima o perfil antigo (o Hibernate grava todas as colunas).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Usuario u where u.id = :id")
+    Optional<Usuario> findByIdForUpdate(@Param("id") Long id);
+
+    /**
      * Trava os usuários ativos do perfil (em ordem de id). Duas desativações ou rebaixamentos simultâneos
      * de ADMINs diferentes passam um de cada vez, e o segundo já conta sem o primeiro (AUDITORIA #17).
      */

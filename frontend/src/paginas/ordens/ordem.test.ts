@@ -4,6 +4,7 @@ import {
   acoesDa,
   adicionarProduto,
   erroFiltroOrdens,
+  errosDaApiNaOrdem,
   formDeOrdem,
   paramsOrdens,
   totalDaPrevia,
@@ -95,7 +96,33 @@ describe('formulário da OS', () => {
   });
 });
 
+describe('peça removida e incluída de novo', () => {
+  it('mostra o preço do cadastro e o manda no pedido, porque a API ainda tem o gravado', () => {
+    const f = formDeOrdem(os); // P-1 gravado a 50,00
+    const sem = { ...f, itens: [] };
+    const de_novo = adicionarProduto(sem, produto(1, 80));
+    expect(de_novo.itens[0]).toMatchObject({ preco: '80,00', precoBase: 5000 });
+    expect(validarOrdem(de_novo).req?.itens).toEqual([{ produtoId: 1, quantidade: 1, precoUnitario: 80 }]);
+  });
+});
+
+describe('erros da API por item', () => {
+  it('itens[i].campo vira o campo da linha do produto; o resto fica em itens', () => {
+    let f = adicionarProduto(adicionarProduto(formDeOrdem(), produto(4, 1)), produto(9, 1));
+    f = { ...f, cliente: 'Zé' };
+    expect(
+      errosDaApiNaOrdem({ 'itens[1].quantidade': 'deve ser <= 1000000', 'itens[0].precoUnitario': 'inválido', 'itens': 'muitos', cliente: 'x' }, f),
+    ).toEqual({ 'quantidade.9': 'deve ser <= 1000000', 'preco.4': 'inválido', itens: 'muitos', cliente: 'x' });
+  });
+});
+
 describe('validarOrdem', () => {
+  it('quantidade acima de 1.000.000 é recusada na tela', () => {
+    let f = adicionarProduto({ ...formDeOrdem(), cliente: 'Zé' }, produto(1, 1));
+    f = { ...f, itens: [{ ...f.itens[0]!, quantidade: '2000000' }] };
+    expect(validarOrdem(f).erros['quantidade.1']).toBe('No máximo 1.000.000');
+  });
+
   it('cliente avulso é obrigatório; com o cadastro, vai só o id', () => {
     expect(validarOrdem(formDeOrdem()).erros.cliente).toBeTruthy();
     const { req } = validarOrdem({ ...formDeOrdem(), clienteId: 9, clienteNome: 'Ana' });

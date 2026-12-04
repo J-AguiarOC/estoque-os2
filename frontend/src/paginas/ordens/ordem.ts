@@ -72,11 +72,19 @@ export interface FormOrdem {
   descricaoProblema: string;
   maoDeObra: string;
   itens: ItemForm[];
+  /**
+   * Preço gravado de cada peça da OS salva (centavos, por produtoId). Uma peça removida e incluída de
+   * novo ainda existe na API até salvar: sem preço no pedido, ela manteria o gravado.
+   */
+  precosGravados: Record<number, number>;
 }
 
 export function formDeOrdem(os?: OrdemServico): FormOrdem {
-  if (!os) return { clienteId: null, clienteNome: '', cliente: '', descricaoProblema: '', maoDeObra: '', itens: [] };
+  if (!os) {
+    return { clienteId: null, clienteNome: '', cliente: '', descricaoProblema: '', maoDeObra: '', itens: [], precosGravados: {} };
+  }
   return {
+    precosGravados: Object.fromEntries(os.itens.map((i) => [i.produtoId, paraCentavos(i.precoUnitario)])),
     clienteId: os.clienteId,
     clienteNome: os.clienteId === null ? '' : os.cliente,
     cliente: os.clienteId === null ? os.cliente : '',
@@ -94,7 +102,10 @@ export function formDeOrdem(os?: OrdemServico): FormOrdem {
   };
 }
 
-/** Peça nova com 1 unidade e o preço do cadastro. O mesmo produto não entra duas vezes (a API recusa). */
+/**
+ * Peça nova com 1 unidade e o preço do cadastro. O mesmo produto não entra duas vezes (a API recusa).
+ * Se a peça já estava gravada na OS, a base é o preço gravado: o do cadastro, diferente dele, vai no pedido.
+ */
 export function adicionarProduto(f: FormOrdem, p: Produto): FormOrdem {
   if (f.itens.some((i) => i.produtoId === p.id)) return f;
   const preco = paraCentavos(p.precoVenda);
@@ -105,7 +116,7 @@ export function adicionarProduto(f: FormOrdem, p: Produto): FormOrdem {
     unidade: p.unidade,
     quantidade: '1',
     preco: dinheiroParaEdicao(preco),
-    precoBase: preco,
+    precoBase: f.precosGravados[p.id] ?? preco,
   };
   return { ...f, itens: [...f.itens, item] };
 }
@@ -121,6 +132,8 @@ export function totalDaPrevia(f: FormOrdem): number {
 }
 
 export const MAX_ITENS = 200;
+/** @DecimalMax da quantidade no ItemOrdemServicoRequest (1.000.000), em milésimos. */
+export const MAX_QUANTIDADE = 1_000_000 * 1000;
 
 /**
  * Regras do OrdemServicoRequest; erros por campo, e nos itens como {@code quantidade.<produtoId>} e
@@ -150,14 +163,32 @@ export function validarOrdem(f: FormOrdem): { req: OrdemServicoRequest | null; e
     const q = lerQuantidade(i.quantidade, i.unidade);
     const p = lerDinheiro(i.preco);
     if (q === null) erros[`quantidade.${i.produtoId}`] = `Quantidade inválida para ${i.unidade}`;
+    else if (q > MAX_QUANTIDADE) erros[`quantidade.${i.produtoId}`] = 'No máximo 1.000.000';
     if (p === null) erros[`preco.${i.produtoId}`] = 'Preço inválido';
-    if (q === null || p === null) continue;
+    if (q === null || p === null || q > MAX_QUANTIDADE) continue;
     const item: ItemOrdemServicoRequest = { produtoId: i.produtoId, quantidade: milesimosParaApi(q) };
     if (p !== i.precoBase) item.precoUnitario = centavosParaApi(p);
     req.itens.push(item);
   }
 
   return Object.keys(erros).length > 0 ? { req: null, erros } : { req, erros };
+}
+
+/**
+ * O 400 da API nomeia os itens pela posição no pedido ({@code itens[0].quantidade}); a tela, pelo produto
+ * ({@code quantidade.<produtoId>}). O pedido sai na ordem do formulário. O que não for de um campo da tela
+ * fica em {@code itens}.
+ */
+export function errosDaApiNaOrdem(erros: Record<string, string>, f: FormOrdem): Record<string, string> {
+  const saida: Record<string, string> = {};
+  for (const [chave, texto] of Object.entries(erros)) {
+    const m = /^itens\[(\d+)\]\.(quantidade|precoUnitario)$/.exec(chave);
+    const item = m ? f.itens[Number(m[1])] : undefined;
+    if (m && item) saida[`${m[2] === 'quantidade' ? 'quantidade' : 'preco'}.${item.produtoId}`] = texto;
+    else if (chave.startsWith('itens')) saida.itens = saida.itens ? `${saida.itens}; ${texto}` : texto;
+    else saida[chave] = texto;
+  }
+  return saida;
 }
 
 /** Filtro da lista; datas no formato do input date. */

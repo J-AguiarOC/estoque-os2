@@ -104,6 +104,17 @@ class OrdemServicoTest {
     }
 
     @Test
+    void valoresAcimaDasColunasDao422EmVezDeEstourarNoBanco() {
+        Produto caro = produto(1, "A");
+        assertThatThrownBy(() -> os(new NovoItem(caro, new BigDecimal("1000"), new BigDecimal("9999999999.99"))))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("Subtotal");
+        NovoItem metade = new NovoItem(caro, new BigDecimal("1"), new BigDecimal("600000000000"));
+        NovoItem outra = new NovoItem(produto(2, "B"), new BigDecimal("1"), new BigDecimal("600000000000"));
+        assertThatThrownBy(() -> os(metade, outra))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("Total da OS");
+    }
+
+    @Test
     void atualizarSincronizaItensEReclaculaTotal() {
         Produto a = produto(1, "A");
         Produto b = produto(2, "B");
