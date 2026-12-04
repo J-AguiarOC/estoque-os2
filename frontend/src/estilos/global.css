@@ -686,12 +686,14 @@ td.acoes-linha {
   white-space: nowrap;
 }
 
-.acoes-linha button {
+.acoes-linha button,
+.acoes-linha a.botao {
   padding: 3px 10px;
   font-size: 0.85rem;
 }
 
-.acoes-linha button + button {
+.acoes-linha button + button,
+.acoes-linha button + a.botao {
   margin-left: 6px;
 }
 
