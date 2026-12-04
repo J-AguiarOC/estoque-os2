@@ -55,6 +55,11 @@ public class Usuario {
         this.ativo = ativo;
     }
 
+    public void alterar(String nome, Perfil perfil) {
+        this.nome = nome;
+        this.perfil = perfil;
+    }
+
     public void definirSenhaHash(String senhaHash) {
         this.senhaHash = senhaHash;
     }

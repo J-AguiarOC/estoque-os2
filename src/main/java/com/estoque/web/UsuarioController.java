@@ -1,6 +1,7 @@
 package com.estoque.web;
 
 import com.estoque.dto.UsuarioAtivoRequest;
+import com.estoque.dto.UsuarioAtualizacaoRequest;
 import com.estoque.dto.UsuarioRequest;
 import com.estoque.dto.UsuarioResponse;
 import com.estoque.dto.UsuarioSenhaRequest;
@@ -43,6 +44,12 @@ public class UsuarioController {
     @GetMapping
     public List<UsuarioResponse> listar() {
         return usuarios.listar();
+    }
+
+    /** Nome e perfil (o login não muda). */
+    @PutMapping("/{id}")
+    public UsuarioResponse atualizar(@PathVariable Long id, @Valid @RequestBody UsuarioAtualizacaoRequest req) {
+        return usuarios.atualizar(id, req);
     }
 
     @PatchMapping("/{id}/status")

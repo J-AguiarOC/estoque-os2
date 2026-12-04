@@ -8,5 +8,10 @@ public enum AcaoAuditada {
     PRECO_MANUAL_VENDA,
     DESCONTO_ACIMA_LIMITE,
     CANCELAMENTO_VENDA,
-    DEVOLUCAO_VENDA
+    DEVOLUCAO_VENDA,
+    CRIACAO_USUARIO,
+    ALTERACAO_USUARIO,
+    STATUS_USUARIO,
+    /** Registra só que a senha foi trocada, e por quem; nunca a senha nem o hash. */
+    REDEFINICAO_SENHA
 }
