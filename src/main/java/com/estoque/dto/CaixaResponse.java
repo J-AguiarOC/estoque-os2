@@ -14,6 +14,10 @@ import java.util.List;
 /**
  * Detalhe do caixa. Esperado, contado e diferença só existem depois do fechamento
  * (fechamento cego: o operador conta sem ver antes quanto deveria haver).
+ * <p>
+ * O fechamento cego desestimula, mas não impede, que o operador saiba o esperado (AUDITORIA #62): ele vê
+ * as próprias vendas no histórico e a sangria acima do dinheiro em caixa é recusada. A garantia está na
+ * conferência do ADMIN, que vê esperado × contado por forma depois do fechamento.
  */
 public record CaixaResponse(
         Long id,

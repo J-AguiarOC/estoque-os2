@@ -15,7 +15,7 @@ import java.util.List;
  * Ex.: {"contagens":[{"forma":"DINHEIRO","valorContado":350.00},{"forma":"PIX","valorContado":120.00}]}
  */
 public record FecharCaixaRequest(
-        @NotEmpty @Valid List<Contagem> contagens,
+        @NotEmpty @Valid List<@NotNull Contagem> contagens,
         @Size(max = 255) String observacao) {
 
     public record Contagem(

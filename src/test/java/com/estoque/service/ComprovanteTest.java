@@ -146,4 +146,15 @@ class ComprovanteTest {
         assertThat(ComprovanteFechamento.diferenca(v("0.00"))).isEqualTo("confere");
         alturaMm(html);
     }
+
+    /** #61: observação e nomes vêm do usuário; nada vira HTML no comprovante de fechamento. */
+    @Test
+    void fechamentoEscapaObservacaoEOperador() {
+        String ataque = "<img src=x onerror=alert(1)>";
+        RelatorioVendas.Caixa f = fechamento();
+        String html = ComprovanteFechamento.html(new RelatorioVendas.Caixa(f.caixaId(), ataque, f.dataAbertura(),
+                f.dataFechamento(), ataque, ataque, f.vendas(), f.devolucoes(), f.fundoTroco(), f.suprimentos(),
+                f.sangrias(), f.formas(), f.totalEsperado(), f.totalContado(), f.diferenca()));
+        assertThat(html).doesNotContain("<img").contains("&lt;img src=x onerror=alert(1)&gt;");
+    }
 }

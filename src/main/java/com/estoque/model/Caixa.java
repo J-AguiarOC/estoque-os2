@@ -115,7 +115,8 @@ public class Caixa {
         exigirAberto();
         BigDecimal v = valorPositivo(valor);
         if (v.compareTo(dinheiroEsperado(vendasEmDinheiro)) > 0) {
-            throw new BusinessException("Sangria de %s maior que o dinheiro em caixa".formatted(v.toPlainString()));
+            // sem valores na mensagem (AUDITORIA #62): o fechamento é cego
+            throw new BusinessException("Sangria maior que o dinheiro em caixa");
         }
         return movimentar(TipoMovimentoCaixa.SANGRIA, v, motivo, login);
     }

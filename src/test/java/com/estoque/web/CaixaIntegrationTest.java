@@ -1,6 +1,8 @@
 package com.estoque.web;
 
 import com.estoque.dto.AbrirCaixaRequest;
+import com.estoque.dto.MovimentoCaixaRequest;
+import com.estoque.exception.BusinessException;
 import com.estoque.model.Perfil;
 import com.estoque.model.Usuario;
 import com.estoque.repository.UsuarioRepository;
@@ -255,14 +257,79 @@ class CaixaIntegrationTest extends IntegrationTestBase {
 
         sangria(caixa, OP1, "120.01")
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.detail").value(containsString("dinheiro em caixa")));
+                .andExpect(jsonPath("$.detail").value(containsString("dinheiro em caixa")))
+                // sem valores na mensagem (#62): nada de ajudar a reconstruir o esperado antes do fechamento
+                .andExpect(jsonPath("$.detail").value(matchesPattern("\\D*")));
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM movimentos_caixa WHERE tipo = 'SANGRIA'",
                 Integer.class)).isZero();
         sangria(caixa, OP1, "120").andExpect(status().isOk()); // tudo o que há: permitido
     }
 
+    /** #61: duas sangrias ao mesmo tempo que juntas passam do dinheiro: a trava do caixa deixa passar uma. */
+    @Test
+    void sangriasSimultaneasNaoPassamDoDinheiroEmCaixa() throws Exception {
+        long caixa = abrir(OP1, "100");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch largada = new CountDownLatch(1);
+        List<Future<Object>> resultados = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            resultados.add(pool.submit(() -> {
+                SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken
+                        .authenticated("op1", null, List.of(new SimpleGrantedAuthority("ROLE_CAIXA"))));
+                try {
+                    largada.await();
+                    caixaService.sangria(caixa, new MovimentoCaixaRequest(new BigDecimal("60"), "Cofre"));
+                    return "ok";
+                } catch (RuntimeException e) {
+                    return e;
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
+            }));
+        }
+        largada.countDown();
+        List<Object> fim = new ArrayList<>();
+        for (Future<Object> f : resultados) {
+            fim.add(f.get(30, TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+
+        assertThat(fim).containsOnlyOnce("ok");
+        // quem chegou depois esperou a trava e viu a primeira sangria: regra de negócio, não conflito de versão
+        assertThat(fim).filteredOn(r -> r != "ok").singleElement().isInstanceOf(BusinessException.class);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM movimentos_caixa WHERE tipo = 'SANGRIA'",
+                Integer.class)).isEqualTo(1);
+    }
+
     // ---------- fechamento ----------
+
+    /** #51: elemento nulo na lista de contagens é 400, não 500. */
+    @Test
+    void contagemNulaNoFechamentoDa400() throws Exception {
+        long caixa = abrir(OP1, "100");
+        fechar(caixa, OP1, "[null]").andExpect(status().isBadRequest());
+        fechar(caixa, OP1, "[{\"forma\":\"DINHEIRO\",\"valorContado\":100},null]").andExpect(status().isBadRequest());
+        assertThat(caixasAbertos()).isEqualTo(1);
+    }
+
+    /** #60: o banco amarra diferença = contado − esperado, exige quem fechou e não aceita totais no caixa aberto. */
+    @Test
+    void bancoRecusaFechamentoIncoerente() throws Exception {
+        long fechado = abrir(OP1, "100");
+        fechar(fechado, OP1, SO_DINHEIRO_100).andExpect(status().isOk());
+        long aberto = abrir(OP2, "50");
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE conferencias_caixa SET diferenca = diferenca + 1 WHERE caixa_id = ?", fechado))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE caixas SET diferenca = diferenca + 1 WHERE id = ?", fechado))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE caixas SET fechado_por = NULL WHERE id = ?", fechado))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE caixas SET total_esperado = 0 WHERE id = ?", aberto))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
 
     @Test
     void fechamentoMostraEsperadoContadoEDiferencaPorForma() throws Exception {

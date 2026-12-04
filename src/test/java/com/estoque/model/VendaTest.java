@@ -139,6 +139,21 @@ class VendaTest {
                 .hasMessageContaining("maior que zero");
     }
 
+    /** #40: o total cabe em NUMERIC(14,2); acima disso, 422 em vez de estourar a coluna (409 genérico). */
+    @Test
+    void totalAcimaDoQueOBancoGuardaEhRecusado() {
+        Produto caro = produto("CARO-1", "9999999999.99", UnidadeMedida.UN);
+        assertThatThrownBy(() -> venda(List.of(item(caro, "101")), null, List.of(pag(FormaPagamento.PIX, "1"))))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("máximo");
+        assertThatThrownBy(() -> venda(List.of(item(caro, "60"), item(caro, "41")), null,
+                List.of(pag(FormaPagamento.PIX, "1"))))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("máximo");
+        Venda limite = venda(List.of(item(caro, "100")), null, List.of(pag(FormaPagamento.PIX, "999999999999.00")));
+        assertThat(limite.getTotal()).isEqualByComparingTo("999999999999.00");
+    }
+
     @Test
     void quantidadeSegueAUnidadeDoProduto() {
         assertThatThrownBy(() -> venda(List.of(item(PARAFUSO, "1.5")), null, List.of(pag(FormaPagamento.PIX, "50"))))

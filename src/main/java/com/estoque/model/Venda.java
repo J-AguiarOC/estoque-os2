@@ -132,6 +132,12 @@ public class Venda {
     protected Venda() {
     }
 
+    /**
+     * Maior valor que as colunas NUMERIC(14,2) guardam (AUDITORIA #40). Basta conferir o subtotal da venda:
+     * subtotal de cada item, descontos e total são menores ou iguais a ele.
+     */
+    public static final BigDecimal VALOR_MAXIMO = new BigDecimal("999999999999.99");
+
     public static Venda registrar(Caixa caixa, Usuario operador, List<NovoItem> novosItens, BigDecimal descontoVenda,
                                   List<NovoPagamento> novosPagamentos, String chaveIdempotencia,
                                   String hashRequisicao) {
@@ -156,6 +162,10 @@ public class Venda {
             v.itens.add(item);
             subtotal = subtotal.add(item.getSubtotal());
             descontoItens = descontoItens.add(item.getDesconto());
+        }
+        if (subtotal.compareTo(VALOR_MAXIMO) > 0) {
+            throw new BusinessException("Valor da venda acima do máximo permitido (%s)"
+                    .formatted(VALOR_MAXIMO.toPlainString()));
         }
         BigDecimal desconto = Dinheiro.de(descontoVenda);
         BigDecimal aposItens = subtotal.subtract(descontoItens);
