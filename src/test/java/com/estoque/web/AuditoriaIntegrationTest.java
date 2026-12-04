@@ -41,7 +41,11 @@ class AuditoriaIntegrationTest extends IntegrationTestBase {
     }
 
     private long abrirOs(String itensJson) throws Exception {
-        String corpo = mvc.perform(post("/api/ordens-servico").with(VENDEDOR).contentType(MediaType.APPLICATION_JSON)
+        return abrirOs(VENDEDOR, itensJson);
+    }
+
+    private long abrirOs(RequestPostProcessor quem, String itensJson) throws Exception {
+        String corpo = mvc.perform(post("/api/ordens-servico").with(quem).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"cliente\":\"Cliente\",\"itens\":" + itensJson + "}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -117,15 +121,15 @@ class AuditoriaIntegrationTest extends IntegrationTestBase {
         long produto = produto("P-1", "10.00", "25.00", 0);
         String itens = "[{\"produtoId\":%d,\"quantidade\":1,\"precoUnitario\":0}]".formatted(produto);
 
-        long os = abrirOs(itens);
+        long os = abrirOs(ADMIN, itens); // preço manual é só do ADMIN (AUDITORIA #13)
         JsonNode registros = auditoria("ORDEM_SERVICO", os);
         assertThat(registros).hasSize(1);
-        assertThat(registros.get(0).get("usuario").asText()).isEqualTo("vendedor1");
+        assertThat(registros.get(0).get("usuario").asText()).isEqualTo("admin");
         assertThat(registros.get(0).get("acao").asText()).isEqualTo("PRECO_MANUAL_ITEM_OS");
         assertThat(registros.get(0).get("valorAnterior").asText()).isEqualTo("25.00");
         assertThat(registros.get(0).get("valorNovo").asText()).isEqualTo("0.00");
 
-        // reenviar a mesma OS (ex.: corrigir o cliente) não gera novo registro
+        // o vendedor reenvia a mesma OS (ex.: corrigir o cliente) com o preço já gravado: passa e não gera registro
         mvc.perform(put("/api/ordens-servico/{id}", os).with(VENDEDOR).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"cliente\":\"Cliente corrigido\",\"itens\":" + itens + "}"))
                 .andExpect(status().isOk());

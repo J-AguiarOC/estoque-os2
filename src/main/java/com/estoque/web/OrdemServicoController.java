@@ -5,6 +5,7 @@ import com.estoque.dto.OrdemServicoRequest;
 import com.estoque.dto.OrdemServicoResponse;
 import com.estoque.dto.OrdemServicoResumo;
 import com.estoque.model.StatusOrdemServico;
+import com.estoque.service.ComprovanteOs;
 import com.estoque.service.OrdemServicoService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -14,6 +15,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springdoc.core.annotations.ParameterObject;
 import com.estoque.util.Paginacao;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.Set;
 
 @RestController
@@ -48,17 +52,32 @@ public class OrdemServicoController {
 
     static final Set<String> ORDENACAO = Set.of("dataAbertura", "dataFechamento", "cliente", "status", "valorTotal");
 
+    /**
+     * Filtros opcionais: {@code q} (parte do nome do cliente ou o número exato da OS), situação, período de
+     * abertura ({@code de} e {@code ate} inclusive, formato 2026-12-31) e cliente do cadastro.
+     */
     @GetMapping
     public Page<OrdemServicoResumo> listar(
             @RequestParam(required = false) StatusOrdemServico status,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @RequestParam(required = false) Long clienteId,
             @ParameterObject @PageableDefault(size = 20, sort = "dataAbertura", direction = Sort.Direction.DESC)
             Pageable pageable) {
-        return service.listar(status, Paginacao.ordenacaoPermitida(pageable, ORDENACAO));
+        return service.listar(new OrdemServicoService.Filtro(status, q, de, ate, clienteId),
+                Paginacao.ordenacaoPermitida(pageable, ORDENACAO));
     }
 
     @GetMapping("/{id}")
     public OrdemServicoResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
+    }
+
+    /** Via da OS para o cliente (cupom de 80 mm, sem valor fiscal), impressa pelo navegador. */
+    @GetMapping(value = "/{id}/comprovante", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> comprovante(@PathVariable Long id) {
+        return Respostas.cupom(ComprovanteOs.html(service.buscar(id)));
     }
 
     /** Só enquanto a OS não estiver finalizada/cancelada. Os itens enviados substituem os atuais. */

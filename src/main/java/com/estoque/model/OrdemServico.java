@@ -33,7 +33,10 @@ import java.util.stream.Collectors;
 @Table(name = "ordens_servico")
 public class OrdemServico {
 
-    /** Item pedido para a OS, já com o produto resolvido e o preço definido. */
+    /**
+     * Item pedido para a OS, já com o produto resolvido. {@code precoUnitario} nulo: item que já está
+     * na OS mantém o preço gravado; item novo usa o preço de venda do cadastro (AUDITORIA #2).
+     */
     public record NovoItem(Produto produto, BigDecimal quantidade, BigDecimal precoUnitario) {
     }
 
@@ -43,6 +46,10 @@ public class OrdemServico {
 
     @Column(nullable = false, length = 150)
     private String cliente;
+
+    /** Cadastro do cliente, quando a OS foi aberta a partir dele; {@code cliente} guarda o nome da época. */
+    @Column(name = "cliente_id")
+    private Long clienteId;
 
     @Column(length = 500)
     private String descricaoProblema;
@@ -57,7 +64,7 @@ public class OrdemServico {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal valorMaoDeObra;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal valorTotal;
 
     @Column(nullable = false, updatable = false)
@@ -76,19 +83,35 @@ public class OrdemServico {
 
     public static OrdemServico abrir(String cliente, String descricaoProblema,
                                      BigDecimal valorMaoDeObra, List<NovoItem> novosItens) {
+        return abrir(null, cliente, descricaoProblema, valorMaoDeObra, novosItens);
+    }
+
+    public static OrdemServico abrir(Long clienteId, String cliente, String descricaoProblema,
+                                     BigDecimal valorMaoDeObra, List<NovoItem> novosItens) {
         OrdemServico os = new OrdemServico();
         os.status = StatusOrdemServico.ABERTA;
         os.dataAbertura = LocalDateTime.now();
-        os.preencher(cliente, descricaoProblema, valorMaoDeObra, novosItens);
+        os.preencher(clienteId, cliente, descricaoProblema, valorMaoDeObra, novosItens);
         return os;
     }
 
     public void atualizar(String cliente, String descricaoProblema,
                           BigDecimal valorMaoDeObra, List<NovoItem> novosItens) {
+        atualizar(null, cliente, descricaoProblema, valorMaoDeObra, novosItens);
+    }
+
+    public void atualizar(Long clienteId, String cliente, String descricaoProblema,
+                          BigDecimal valorMaoDeObra, List<NovoItem> novosItens) {
         if (status.isEncerrada()) {
             throw new BusinessException("OS %d está %s e não pode ser alterada".formatted(id, status));
         }
-        preencher(cliente, descricaoProblema, valorMaoDeObra, novosItens);
+        preencher(clienteId, cliente, descricaoProblema, valorMaoDeObra, novosItens);
+    }
+
+    /** Preço que o item do produto tem hoje nesta OS (nulo se o produto não está na OS). */
+    public BigDecimal precoAtualDe(Long produtoId) {
+        return itens.stream().filter(i -> i.getProduto().getId().equals(produtoId))
+                .map(ItemOrdemServico::getPrecoUnitario).findFirst().orElse(null);
     }
 
     public void iniciar() {
@@ -119,8 +142,12 @@ public class OrdemServico {
         this.status = destino;
     }
 
-    private void preencher(String cliente, String descricaoProblema,
+    private void preencher(Long clienteId, String cliente, String descricaoProblema,
                            BigDecimal valorMaoDeObra, List<NovoItem> novosItens) {
+        if (cliente == null || cliente.isBlank()) {
+            throw new BusinessException("Informe o cliente da OS");
+        }
+        this.clienteId = clienteId;
         this.cliente = cliente.trim();
         this.descricaoProblema = descricaoProblema;
         this.valorMaoDeObra = Dinheiro.de(valorMaoDeObra);
@@ -148,15 +175,18 @@ public class OrdemServico {
         for (NovoItem n : novos) {
             ItemOrdemServico existente = existentes.get(n.produto().getId());
             if (existente != null) {
-                existente.atualizar(n.quantidade(), n.precoUnitario());
+                existente.atualizar(n.quantidade(),
+                        n.precoUnitario() != null ? n.precoUnitario() : existente.getPrecoUnitario());
             } else {
-                itens.add(new ItemOrdemServico(this, n.produto(), n.quantidade(), n.precoUnitario()));
+                itens.add(new ItemOrdemServico(this, n.produto(), n.quantidade(),
+                        n.precoUnitario() != null ? n.precoUnitario() : n.produto().getPrecoVenda()));
             }
         }
     }
 
     public Long getId() { return id; }
     public String getCliente() { return cliente; }
+    public Long getClienteId() { return clienteId; }
     public String getDescricaoProblema() { return descricaoProblema; }
     public String getSolucao() { return solucao; }
     public StatusOrdemServico getStatus() { return status; }

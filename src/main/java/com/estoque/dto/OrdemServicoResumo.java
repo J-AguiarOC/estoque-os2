@@ -10,13 +10,14 @@ import java.time.LocalDateTime;
 public record OrdemServicoResumo(
         Long id,
         String cliente,
+        Long clienteId,
         StatusOrdemServico status,
         BigDecimal valorTotal,
         LocalDateTime dataAbertura,
         LocalDateTime dataFechamento) {
 
     public static OrdemServicoResumo from(OrdemServico os) {
-        return new OrdemServicoResumo(os.getId(), os.getCliente(), os.getStatus(),
+        return new OrdemServicoResumo(os.getId(), os.getCliente(), os.getClienteId(), os.getStatus(),
                 os.getValorTotal(), os.getDataAbertura(), os.getDataFechamento());
     }
 }

@@ -11,6 +11,7 @@ import java.util.List;
 public record OrdemServicoResponse(
         Long id,
         String cliente,
+        Long clienteId,
         String descricaoProblema,
         String solucao,
         StatusOrdemServico status,
@@ -22,7 +23,7 @@ public record OrdemServicoResponse(
         List<ItemOrdemServicoResponse> itens) {
 
     public static OrdemServicoResponse from(OrdemServico os) {
-        return new OrdemServicoResponse(os.getId(), os.getCliente(), os.getDescricaoProblema(),
+        return new OrdemServicoResponse(os.getId(), os.getCliente(), os.getClienteId(), os.getDescricaoProblema(),
                 os.getSolucao(), os.getStatus(), os.getValorMaoDeObra(),
                 os.getValorTotal().subtract(os.getValorMaoDeObra()), os.getValorTotal(),
                 os.getDataAbertura(), os.getDataFechamento(),

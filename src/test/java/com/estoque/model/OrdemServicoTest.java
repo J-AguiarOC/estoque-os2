@@ -70,6 +70,40 @@ class OrdemServicoTest {
     }
 
     @Test
+    void osFinalizadaTambemNaoMudaMais() {
+        OrdemServico finalizada = os();
+        finalizada.iniciar();
+        finalizada.finalizar(null);
+        assertThatThrownBy(finalizada::cancelar).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(finalizada::aguardarPecas).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> finalizada.atualizar("X", null, BigDecimal.ZERO, List.of()))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void itemSemPrecoUsaOCadastroQuandoNovoEMantemOGravadoQuandoJaExiste() {
+        Produto a = produto(1, "A"); // preço de venda 20
+        OrdemServico os = os(new NovoItem(a, new BigDecimal("1"), null));
+        assertThat(os.getItens().get(0).getPrecoUnitario()).isEqualByComparingTo("20.00");
+
+        ReflectionTestUtils.setField(a, "precoVenda", new BigDecimal("35")); // o produto subiu depois da abertura
+        os.atualizar("Maria corrigida", null, new BigDecimal("50"), List.of(new NovoItem(a, new BigDecimal("2"), null)));
+
+        assertThat(os.getItens().get(0).getPrecoUnitario()).isEqualByComparingTo("20.00"); // AUDITORIA #2
+        assertThat(os.getValorTotal()).isEqualByComparingTo("90.00"); // 50 + 2x20
+    }
+
+    @Test
+    void clienteEmBrancoEhRecusadoEClienteDoCadastroFicaGuardado() {
+        assertThatThrownBy(() -> OrdemServico.abrir("  ", null, BigDecimal.ZERO, List.of()))
+                .isInstanceOf(BusinessException.class);
+
+        OrdemServico os = OrdemServico.abrir(7L, " Maria ", null, BigDecimal.ZERO, List.of());
+        assertThat(os.getClienteId()).isEqualTo(7L);
+        assertThat(os.getCliente()).isEqualTo("Maria");
+    }
+
+    @Test
     void atualizarSincronizaItensEReclaculaTotal() {
         Produto a = produto(1, "A");
         Produto b = produto(2, "B");

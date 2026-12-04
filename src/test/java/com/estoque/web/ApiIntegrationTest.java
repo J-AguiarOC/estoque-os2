@@ -122,7 +122,8 @@ class ApiIntegrationTest extends IntegrationTestBase {
     void relatorioDeBaixoEstoqueEValorEmEstoque() throws Exception {
         Long id = produto("A-1", "10", "25", 4);
         mvc.perform(post("/api/produtos").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"sku\":\"B-1\",\"nome\":\"Mínimo 5\",\"precoCusto\":1,\"precoVenda\":2,\"estoqueMinimo\":5}"));
+                .content("{\"sku\":\"B-1\",\"nome\":\"Mínimo 5\",\"precoCusto\":1,\"precoVenda\":2,\"estoqueMinimo\":5}"))
+                .andExpect(status().isCreated());
 
         mvc.perform(get("/api/relatorios/baixo-estoque"))
                 .andExpect(status().isOk())
