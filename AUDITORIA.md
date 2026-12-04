@@ -75,29 +75,29 @@ Linha de base no commit `e6970c6`: `mvn test` com 285 testes, 0 falhas e 1 pulad
 | # | Situação | Evidência |
 |---|----------|-----------|
 | 1 | Resolvido (`acbfcf4`) | `BloqueioLoginIntegrationTest` |
-| 2 | **Aberto** | `OrdemServicoService.java:182` usa o preço de venda atual quando `precoUnitario` vem nulo, e `OrdemServico.java:151` aplica esse preço também ao item já existente |
-| 3 | **Aberto** | `OrdemServicoService.java:115-120`: trava os produtos, mas a OS é lida sem trava (`findDetalheById`) |
+| 2 | Resolvido (`b0146e4`) | item existente sem `precoUnitario` mantém o preço gravado; o do cadastro vale só para item novo (`OrdemServicoIntegrationTest`, `OrdemServicoTest`) |
+| 3 | Resolvido (`b0146e4`) | toda mudança trava a OS (`findByIdForUpdate`); `finalizar`: OS → produtos (ordem de id) → detalhe |
 | 4 | **Aberto** | `EstoqueServiceIntegrationTest.java:72,86`: ainda `catch (RuntimeException)` e `isBetween(1, 5)` |
-| 5 | **Aberto** | nenhum teste concorrente em `OrdemServicoIntegrationTest` (a venda tem um: `VendaIntegrationTest.java:284`) |
+| 5 | Resolvido (`b0146e4`) | teste concorrente com duas OS e produtos em ordem inversa (latch): sem deadlock, saldo conferido |
 | 6 | **Aberto, impacto maior** | testes só em H2; agora com V2–V9 e as consultas de caixa, venda e relatórios |
 | 7 | Parcial | vários testes usam usuários reais via `httpBasic` (`CaixaIntegrationTest`, `AuditoriaIntegrationTest`, `PerfilCaixaIntegrationTest`), mas não há teste de usuário **inativo** → 401 nem matriz perfil × rota |
-| 8 | Parcial (`4f863b8`) | `UsuarioIntegrationTest` cobre só a política de senha; faltam login duplicado (409), "último ADMIN" e desativação |
+| 8 | Resolvido (`bfa4370`, `6643f58`) | `UsuarioIntegrationTest`: login duplicado (409), último ADMIN, auto-desativação, edição, auditoria, inativo → 401 e duas corridas concorrentes |
 | 9 | Resolvido em `f77e872` (no container) | `TZ: America/Sao_Paulo` no `db` e no `app` e `-Duser.timezone` no `Dockerfile`; logs do container em -03:00. Fora do Docker, o fuso continua o da máquina. Antes: nenhum `TZ`/`Clock` (`docker-compose.yml`, `Dockerfile`, `config/`); `OrdemServico.java:81` `LocalDateTime.now()` |
 | 10 | Resolvido em `7aa9923` | sem `profiles.default`; `PerfilObrigatorio` recusa subir sem perfil ativo (`ConfiguracaoProducaoTest`) |
 | 11 | Parcial | o front manda `X-Requested-With` (`frontend/src/api/cliente.ts:70`), então a API responde 401 sem o desafio Basic e o navegador não guarda a credencial (`MeIntegrationTest:49`). O CSRF continua desligado (`SecurityConfig.java:48`) e a senha fica no `sessionStorage` (`frontend/src/auth/sessao.ts:2`): ver Lote A |
 | 12 | **Aberto** | `docker-compose.yml:7`: o app usa o superusuário `POSTGRES_USER` |
-| 13 | Parcial (`d41551d`) | o preço manual é auditado (`OrdemServicoService.java:143-155`), mas não há política de quem pode mudar o preço |
-| 14 | **Aberto** | `V1__schema_inicial.sql:25` `NUMERIC(12,2)` × `:53` `NUMERIC(14,2)`; sem `@Max`/`@DecimalMax` nos DTOs de quantidade |
-| 15 | **Aberto** | `OrdemServicoRequest.java:16` `@Valid List<ItemOrdemServicoRequest>` sem `@Size` nem `@NotNull` no elemento |
+| 13 | Resolvido (`b0146e4`) | preço diferente do cadastro e do gravado: só ADMIN (422 para os demais), continua auditado |
+| 14 | Resolvido (`b0146e4`, `6643f58`) | V11 alarga `valor_total` para `NUMERIC(14,2)`; `@DecimalMax` na quantidade; total e subtotal acima do máximo dão 422 no domínio |
+| 15 | Resolvido (`b0146e4`) | `@Size(max = 200) List<@NotNull @Valid ...>`: `itens: [null]` → 400 |
 | 16 | Resolvido (`4f863b8`) | `UsuarioIntegrationTest.senhaAcimaDe72BytesRetorna400EmVezDe500` |
-| 17 | **Aberto** | `UsuarioService.java:62` `countByPerfilAndAtivoTrue` sem trava |
+| 17 | Resolvido (`bfa4370`) | `UsuarioRepository.travarAtivos` (FOR UPDATE) antes de contar; teste concorrente |
 | 18 | **Aberto** (os chamadores atuais estão corretos) | `EstoqueService.java:54-65` não confere a trava. Os 3 chamadores travam antes: `OrdemServicoService:117`, `VendaService:202`, `DevolucaoService:117` |
 | 19 | **Aberto** | `ApiExceptionHandler.java:58-61`, mesma mensagem "duplicado ou em uso" |
 | 20 | Resolvido (`bcee089`) | `PaginacaoIntegrationTest` |
 | 21 | Parcial | `MovimentacaoEstoque` ainda sem usuário; `auditoria` cobre cancelamento de OS e preços |
 | 22 | **Aberto** | `ProdutoRepository.java:32` `like concat('%', :q, '%')` sem escape |
 | 23 | **Aberto** | `RelatorioService.java:37,42,86`: listas inteiras em memória e total somado em Java |
-| 24 | **Aberto** | só `idx_os_status_abertura (status, data_abertura)` em `V1:31` |
+| 24 | Resolvido (`b0146e4`) | V11: `idx_os_abertura` e `idx_os_cliente` |
 | 25 | **Aberto** | `RelatorioService.java:54-56` valida só início ≤ fim, sem limite de janela |
 | 26 | Resolvido em `7aa9923` | perfil `prod`: `springdoc.api-docs.enabled` e `swagger-ui.enabled` em `false` (a rota continua `permitAll()`, mas não existe) |
 | 27 | Resolvido em `f77e872` | serviço `db` sem `ports` no `docker-compose.yml` (só a rede interna) |
@@ -106,11 +106,13 @@ Linha de base no commit `e6970c6`: `mvn test` com 285 testes, 0 falhas e 1 pulad
 | 30 | **Aberto** | `docker-compose.yml:30` `ADMIN_PASSWORD` em variável de ambiente |
 | 31 | Resolvido em `f77e872` | `DOMAIN: ${DOMAIN:?...}`: o compose recusa subir sem `DOMAIN` no `.env` |
 | 32 | Resolvido em `f77e872` | `umask 077` no início de `scripts/backup.sh` |
-| 33 | **Aberto** | nenhum `SpyBean`/`doThrow` nos testes de serviço |
+| 33 | Resolvido (`b0146e4`) | `OrdemServicoRollbackIntegrationTest`: falha no 2º `aplicar` via `@MockitoSpyBean` desfaz o 1º |
 | 34 | **Aberto** | `ApiIntegrationTest.java:148` `LocalDate.now()` |
-| 35 | **Aberto** | `ApiIntegrationTest.java:125` `POST` B-1 sem `status()`; `OrdemServicoTest` sem mudanças desde `177fd7d` |
+| 35 | Resolvido (`b0146e4`) | `status()` no `POST` B-1 do `ApiIntegrationTest`; `OrdemServicoTest` cobre OS finalizada imutável |
 
-**Resumo:** 3 resolvidos (#1, #16, #20), 5 parciais (#7, #8, #11, #13, #21) e 27 abertos. Bloqueiam a homologação por serem de configuração de produção: #10, #26, #27, #31 e #32 (correções de uma linha cada), além de #9 (fuso, que afeta o caixa e os relatórios de vendas).
+**Resumo (2026-12-03):** 3 resolvidos (#1, #16, #20), 5 parciais (#7, #8, #11, #13, #21) e 27 abertos. Bloqueiam a homologação por serem de configuração de produção: #10, #26, #27, #31 e #32 (correções de uma linha cada), além de #9 (fuso, que afeta o caixa e os relatórios de vendas).
+
+**Etapa 8A (2026-12-04, branch `etapa8/os-usuarios-auditoria`):** resolvidos #2, #3, #5, #8, #13, #14, #15, #17, #24, #33 e #35. `mvn test`: 326 testes (0 falhas, 1 pulado); `npm test`: 195.
 
 ## Itens novos (etapas 3–7)
 

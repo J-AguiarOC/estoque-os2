@@ -458,7 +458,39 @@ Os 12 bloqueadores da homologação foram resolvidos, um commit por grupo, cada 
 - Validação no PostgreSQL (#6, #46): fora a V10, os relatórios e as travas continuam testados só no H2.
 - Fora do Docker, o fuso continua o da máquina (#9 resolvido só no container).
 - Corrida rara, registrada na revisão final: a troca de unidade pode passar se acontecer no mesmo instante em que se cria uma OS com o produto, porque a criação da OS não trava o produto. Efeito: o `finalizar` dá 422 e a quantidade é corrigida na OS.
-- Javadoc fora do lugar em `OrdemServicoRepository` e `VendaRepository`: o novo `existeItemComProduto` ficou entre o comentário e o método que ele descreve.
+- Javadoc fora do lugar em `VendaRepository`: o `existeItemComProduto` ficou entre o comentário e o método que ele descreve (no `OrdemServicoRepository` já corrigido na etapa 8A).
+
+## Etapa 8A: Ordens de serviço, usuários e auditoria (concluída em 2026-12-04, branch `etapa8/os-usuarios-auditoria`, criada a partir de `main`; plano aprovado)
+As três telas que estavam "em construção" agora funcionam de ponta a ponta, e os achados da auditoria nessas áreas foram fechados. Plano: `plans/pending/2026-12-04-os-usuarios-auditoria.md`.
+- **Commits:**
+  - `b0146e4` OS: cliente do cadastro, travas, preço só do ADMIN, filtros e via impressa (migração **V11**: `cliente_id`, índices `idx_os_cliente` e `idx_os_abertura`, `valor_total` em NUMERIC(14,2));
+  - `bfa4370` usuários: editar nome e perfil, trava do último ADMIN e trilha na auditoria;
+  - `6aaf000` auditoria: filtros por ação, usuário, período e entidade;
+  - `ef048ee` telas de ordens de serviço, usuários e auditoria (sai o `EmConstrucao.tsx`);
+  - `50a2805` links de ação na tabela com o tamanho dos botões;
+  - `6643f58` correções da revisão (`/code-review high` da branch).
+- **OS:**
+  - cliente opcional do cadastro, com o nome guardado como retrato; cliente inativo dá 422;
+  - lista com busca por nº ou nome, situação, período e cliente; via impressa de 80 mm;
+  - toda mudança trava a OS; em `finalizar`, OS → produtos (ordem de id) → detalhe;
+  - preço diferente do cadastro só para ADMIN; item salvo sem preço mantém o gravado;
+  - total e subtotal acima de NUMERIC(14,2) dão 422; `%`, `_` e `!` na busca são texto.
+- **Usuários:** editar nome e perfil; o último ADMIN não sai (travas contra corrida); o ADMIN não se desativa nem se rebaixa; toda alteração trava a linha do usuário; criação, alteração, status e redefinição de senha ficam na auditoria (sem a senha).
+- **Auditoria:** filtros por ação, usuário, período e registro; a tela de OS leva o ADMIN direto à trilha da OS.
+- **Achados da auditoria resolvidos:** #2, #3, #5, #8, #13, #14, #15, #17, #24, #33 e #35 (situação em `AUDITORIA.md`).
+- **Testes:**
+  - `mvn test`: 326 testes, 0 falhas, 1 pulado (eram 294);
+  - `npm test`: 195 (eram 154); `npm run build` ok;
+  - testes concorrentes (finalização de duas OS, último ADMIN, senha × perfil) conferidos por mutação: sem a trava, falham.
+- **Navegador** (Chrome headless, roteiro de 26 checagens): OS do cadastro com peças, transições, finalização com baixa de saldo, impressão, preço manual recusado para VENDAS, ESTOQUE só vê e finaliza, usuário criado, editado, desativado (401) e com senha redefinida, tudo conferido na auditoria com filtros. Sem erros no console.
+
+### Decisões (2026-12-04)
+- Do usuário: cliente da OS vinculado ao cadastro; preço manual na OS só para ADMIN; extras: editar usuário, auditar ações de usuário, imprimir a OS e filtros na auditoria.
+- Minhas (corrigíveis): o ADMIN não se desativa nem se rebaixa; a resposta da OS traz só `clienteId` (o ESTOQUE lê OS, mas não vê dados de clientes).
+
+### Pendências
+- Validação das novas travas e da V11 no PostgreSQL (#6): testadas só no H2.
+- Criar OS continua sem travar o produto (corrida rara com a troca de unidade, já registrada no Lote 1).
 
 ## Próximo passo
 Lote 2 da auditoria (#36, #41, #43). Depois, etapa 8 (homologação): `docs/manual-operador.md` e `docs/checklist-homologacao.md`. Antes ou junto, rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real, já no ambiente Docker.
