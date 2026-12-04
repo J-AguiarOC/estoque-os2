@@ -389,3 +389,105 @@ export interface VendaResponse {
     reembolsos: Reembolso[];
   }[];
 }
+
+/** StatusOrdemServico: ABERTA → EM_ANDAMENTO ⇄ AGUARDANDO_PECAS → FINALIZADA; não encerrada → CANCELADA */
+export type StatusOrdemServico = 'ABERTA' | 'EM_ANDAMENTO' | 'AGUARDANDO_PECAS' | 'FINALIZADA' | 'CANCELADA';
+
+/** OrdemServicoResumo (linha da lista) */
+export interface OrdemServicoResumo {
+  id: number;
+  cliente: string;
+  clienteId: number | null;
+  status: StatusOrdemServico;
+  valorTotal: number;
+  dataAbertura: string;
+  dataFechamento: string | null;
+}
+
+/** ItemOrdemServicoResponse */
+export interface ItemOrdemServico {
+  produtoId: number;
+  sku: string;
+  produto: string;
+  unidade: UnidadeMedida;
+  quantidade: number;
+  precoUnitario: number;
+  subtotal: number;
+}
+
+/** OrdemServicoResponse (detalhe com itens) */
+export interface OrdemServico extends OrdemServicoResumo {
+  descricaoProblema: string | null;
+  solucao: string | null;
+  valorMaoDeObra: number;
+  valorPecas: number;
+  itens: ItemOrdemServico[];
+}
+
+/** ItemOrdemServicoRequest: sem precoUnitario, o item existente mantém o preço e o novo usa o do cadastro */
+export interface ItemOrdemServicoRequest {
+  produtoId: number;
+  quantidade: number;
+  precoUnitario?: number;
+}
+
+/** OrdemServicoRequest: com clienteId o nome vem do cadastro; sem ele, cliente é obrigatório */
+export interface OrdemServicoRequest {
+  cliente?: string;
+  clienteId?: number;
+  descricaoProblema?: string;
+  valorMaoDeObra?: number;
+  itens: ItemOrdemServicoRequest[];
+}
+
+/** UsuarioResponse (sem senha nem hash) */
+export interface Usuario {
+  id: number;
+  login: string;
+  nome: string;
+  perfil: Perfil;
+  ativo: boolean;
+  dataCriacao: string;
+}
+
+/** UsuarioRequest */
+export interface UsuarioRequest {
+  login: string;
+  nome: string;
+  senha: string;
+  perfil: Perfil;
+}
+
+/** UsuarioAtualizacaoRequest (o login não muda) */
+export interface UsuarioAtualizacaoRequest {
+  nome: string;
+  perfil: Perfil;
+}
+
+/** AcaoAuditada */
+export type AcaoAuditada =
+  | 'CANCELAMENTO_OS'
+  | 'ALTERACAO_PRECO_PRODUTO'
+  | 'PRECO_MANUAL_ITEM_OS'
+  | 'PRECO_MANUAL_VENDA'
+  | 'DESCONTO_ACIMA_LIMITE'
+  | 'CANCELAMENTO_VENDA'
+  | 'DEVOLUCAO_VENDA'
+  | 'CRIACAO_USUARIO'
+  | 'ALTERACAO_USUARIO'
+  | 'STATUS_USUARIO'
+  | 'REDEFINICAO_SENHA';
+
+/** AuditoriaResponse */
+export interface RegistroAuditoria {
+  id: number;
+  dataHora: string;
+  usuario: string;
+  acao: AcaoAuditada;
+  entidade: string;
+  entidadeId: number;
+  campo: string | null;
+  valorAnterior: string | null;
+  valorNovo: string | null;
+  detalhe: string | null;
+}

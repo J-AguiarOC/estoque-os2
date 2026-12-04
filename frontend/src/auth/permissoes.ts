@@ -39,7 +39,10 @@ export type Acao =
   | 'operarCaixaAlheio'
   | 'cadastrarCliente'
   | 'alterarCliente'
-  | 'inativarCliente';
+  | 'inativarCliente'
+  | 'editarOs'
+  | 'finalizarOs'
+  | 'verAuditoria';
 
 /** Tabela da seção 5 do escopo do PDV e regras de clientes (SecurityConfig). */
 const ACOES: Record<Acao, readonly Perfil[]> = {
@@ -53,6 +56,9 @@ const ACOES: Record<Acao, readonly Perfil[]> = {
   cadastrarCliente: ['ADMIN', 'VENDAS', 'CAIXA'],
   alterarCliente: ['ADMIN', 'VENDAS'],
   inativarCliente: ['ADMIN'], // e reativar
+  editarOs: ['ADMIN', 'VENDAS'], // abrir, editar, iniciar, aguardar peças e cancelar; o preço da peça é 'alterarPreco'
+  finalizarOs: ['ADMIN', 'ESTOQUE', 'VENDAS'], // baixa as peças do estoque
+  verAuditoria: ['ADMIN'],
 };
 
 export function podeAcessar(perfil: Perfil, tela: Tela): boolean {

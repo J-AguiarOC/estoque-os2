@@ -59,4 +59,13 @@ describe('ações (seção 5 do escopo e SecurityConfig)', () => {
     expect(quemPode('alterarCliente')).toEqual(['ADMIN', 'VENDAS']);
     expect(quemPode('inativarCliente')).toEqual(['ADMIN']);
   });
+
+  it('OS: ADMIN e VENDAS abrem e editam; o ESTOQUE também finaliza (baixa as peças)', () => {
+    expect(quemPode('editarOs')).toEqual(['ADMIN', 'VENDAS']);
+    expect(quemPode('finalizarOs')).toEqual(['ADMIN', 'ESTOQUE', 'VENDAS']);
+  });
+
+  it('auditoria só para o ADMIN', () => {
+    expect(quemPode('verAuditoria')).toEqual(['ADMIN']);
+  });
 });

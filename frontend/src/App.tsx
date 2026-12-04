@@ -4,24 +4,29 @@ import { useAuth, useUsuario } from './auth/AuthContext';
 import { telaInicial, type Tela } from './auth/permissoes';
 import { RotaProtegida } from './auth/RotaProtegida';
 import { Layout } from './componentes/Layout';
-import { EmConstrucao } from './paginas/EmConstrucao';
 import { Login } from './paginas/Login';
+import { TelaAuditoria } from './paginas/auditoria/TelaAuditoria';
 import { TelaCaixa } from './paginas/caixa/TelaCaixa';
 import { TelaClientes } from './paginas/clientes/TelaClientes';
+import { TelaOrdens } from './paginas/ordens/TelaOrdens';
 import { TelaProdutos } from './paginas/produtos/TelaProdutos';
 import { TelaRelatorios } from './paginas/relatorios/TelaRelatorios';
+import { TelaUsuarios } from './paginas/usuarios/TelaUsuarios';
 import { TelaVenda } from './paginas/venda/TelaVenda';
 import { TelaVendas } from './paginas/vendas/TelaVendas';
 import { caminhoDe, TELAS } from './telas';
 
-/** Telas prontas; as demais mostram "em construção". */
-const PAGINAS: Partial<Record<Tela, ReactNode>> = {
+/** Uma tela por item do menu (TELAS); faltar uma é erro de tipo. */
+const PAGINAS: Record<Tela, ReactNode> = {
   venda: <TelaVenda />,
   caixa: <TelaCaixa />,
   vendas: <TelaVendas />,
   clientes: <TelaClientes />,
   produtos: <TelaProdutos />,
+  ordens: <TelaOrdens />,
   relatorios: <TelaRelatorios />,
+  usuarios: <TelaUsuarios />,
+  auditoria: <TelaAuditoria />,
 };
 
 function Inicio() {
@@ -49,7 +54,7 @@ export function App() {
             path={t.caminho}
             element={
               <RotaProtegida tela={t.tela}>
-                {PAGINAS[t.tela] ?? <EmConstrucao titulo={t.titulo} />}
+                {PAGINAS[t.tela]}
               </RotaProtegida>
             }
           />
