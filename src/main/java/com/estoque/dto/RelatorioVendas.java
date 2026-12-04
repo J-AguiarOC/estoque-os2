@@ -16,7 +16,11 @@ import java.util.List;
  * <b>Regra de datas:</b> cada valor entra no dia em que aconteceu, como no caixa. A venda conta no dia
  * da venda; o cancelamento e a devolução, no dia em que foram feitos (não no da venda original). Assim
  * a soma por forma, por dia, por operador e por produto dá sempre vendido − devolvido do período.
- * Devoluções são atribuídas ao operador da venda original.
+ * Devoluções são atribuídas ao operador da venda original; no relatório por forma, os reembolsos contam
+ * para o operador do caixa de onde o dinheiro saiu, como no fechamento do caixa.
+ * <p>
+ * <b>Período:</b> até 366 dias; datas entre 2000 e 2999. <b>Ticket médio</b> = (vendido − total das vendas
+ * canceladas) ÷ vendas não canceladas; a contagem de vendas inclui as canceladas, que voltam em devolvido.
  *
  * @param operador o filtro efetivo (o CAIXA sempre recebe o próprio login)
  */

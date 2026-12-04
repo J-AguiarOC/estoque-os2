@@ -181,6 +181,14 @@ class ApiIntegrationTest extends IntegrationTestBase {
                 .andExpect(content().string(containsString("SKU;Produto")));
     }
 
+    /** #25: a Curva ABC não agrega a tabela inteira de uma vez. */
+    @Test
+    void curvaAbcComMaisDeUmAnoRetorna422() throws Exception {
+        mvc.perform(get("/api/relatorios/curva-abc").param("inicio", "2024-01-01").param("fim", "2026-01-01"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value(containsString("366")));
+    }
+
     @Test
     void curvaAbcComDatasInvertidasRetorna422() throws Exception {
         mvc.perform(get("/api/relatorios/curva-abc").param("inicio", "2026-02-01").param("fim", "2026-01-01"))

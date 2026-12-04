@@ -18,14 +18,20 @@ import java.util.List;
  * Consultas dos relatórios de vendas e caixa. Somas feitas no banco; período semiaberto [inicio, fim).
  * Vendas filtram pela data da venda; devoluções e reembolsos, pela data da devolução (ver
  * {@link com.estoque.dto.RelatorioVendas}). {@code operador} nulo = todos; nas devoluções, é o operador
- * da venda original. As linhas vêm como Object[] na ordem do select.
+ * da venda original, menos nos reembolsos por forma, que contam para o operador do caixa de onde o dinheiro
+ * saiu, como no fechamento (AUDITORIA #47). As linhas vêm como Object[] na ordem do select.
  */
 public interface RelatorioVendasRepository extends Repository<Venda, Long> {
 
-    /** dia, nº de vendas, bruto, descontos (itens + venda), total vendido. */
+    /**
+     * dia, nº de vendas, bruto, descontos (itens + venda), total vendido, nº de canceladas, total das
+     * canceladas (estas duas, para o ticket médio).
+     */
     @Query("""
             select cast(v.dataHora as LocalDate), count(v), sum(v.subtotal),
-                   sum(v.descontoItens + v.descontoVenda), sum(v.total)
+                   sum(v.descontoItens + v.descontoVenda), sum(v.total),
+                   sum(case when v.status = com.estoque.model.StatusVenda.CANCELADA then 1 else 0 end),
+                   sum(case when v.status = com.estoque.model.StatusVenda.CANCELADA then v.total else 0 end)
             from Venda v
             where v.dataHora >= :inicio and v.dataHora < :fim
               and (:operador is null or v.operador.login = :operador)
@@ -56,20 +62,31 @@ public interface RelatorioVendasRepository extends Repository<Venda, Long> {
     List<Object[]> pagamentosPorForma(@Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim,
                                       @Param("operador") String operador);
 
-    /** forma, nº de devoluções com a forma, valor reembolsado. */
+    /** forma, nº de devoluções com a forma, valor reembolsado (operador = dono do caixa do reembolso). */
     @Query("""
             select r.forma, count(distinct d.id), sum(r.valor)
             from Reembolso r join r.devolucao d
             where d.dataHora >= :inicio and d.dataHora < :fim
-              and (:operador is null or d.venda.operador.login = :operador)
+              and (:operador is null or d.caixa.operador.login = :operador)
             group by r.forma
             """)
     List<Object[]> reembolsosPorForma(@Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim,
                                       @Param("operador") String operador);
 
-    /** login, nome, nº de vendas, total vendido. */
+    /** Devoluções do período pelo operador do caixa de onde saiu o reembolso (total do relatório por forma). */
     @Query("""
-            select o.login, o.nome, count(v), sum(v.total)
+            select count(d) from Devolucao d
+            where d.dataHora >= :inicio and d.dataHora < :fim
+              and (:operador is null or d.caixa.operador.login = :operador)
+            """)
+    long contarDevolucoesPeloCaixa(@Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim,
+                                   @Param("operador") String operador);
+
+    /** login, nome, nº de vendas, total vendido, nº de canceladas, total das canceladas. */
+    @Query("""
+            select o.login, o.nome, count(v), sum(v.total),
+                   sum(case when v.status = com.estoque.model.StatusVenda.CANCELADA then 1 else 0 end),
+                   sum(case when v.status = com.estoque.model.StatusVenda.CANCELADA then v.total else 0 end)
             from Venda v join v.operador o
             where v.dataHora >= :inicio and v.dataHora < :fim
               and (:operador is null or o.login = :operador)

@@ -24,6 +24,7 @@ import com.estoque.model.TipoMovimentoCaixa;
 import com.estoque.repository.RelatorioVendasRepository;
 import com.estoque.security.UsuarioLogado;
 import com.estoque.util.Dinheiro;
+import com.estoque.util.Periodos;
 import com.estoque.util.Quantidade;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -86,6 +87,7 @@ public class RelatorioVendasService {
         Periodo p = resolver(filtro);
         Map<LocalDate, Object[]> vendas = new HashMap<>();
         Map<LocalDate, Object[]> devolucoes = new HashMap<>();
+        Map<LocalDate, Canceladas> canceladas = new HashMap<>();
         repo.vendasPorDia(p.inicio(), p.fim(), p.operador()).forEach(r -> vendas.put(data(r[0]), r));
         repo.devolucoesPorDia(p.inicio(), p.fim(), p.operador()).forEach(r -> devolucoes.put(data(r[0]), r));
 
@@ -93,20 +95,32 @@ public class RelatorioVendasService {
         for (LocalDate dia : new TreeSet<>(union(vendas.keySet(), devolucoes.keySet()))) {
             Object[] v = vendas.get(dia);
             Object[] d = devolucoes.get(dia);
+            Canceladas c = v == null ? Canceladas.NENHUMA : new Canceladas(contagem(v[5]), dinheiro(v[6]));
+            canceladas.put(dia, c);
             dias.add(dia(dia, v == null ? 0 : contagem(v[1]), v == null ? Dinheiro.ZERO : dinheiro(v[2]),
                     v == null ? Dinheiro.ZERO : dinheiro(v[3]), v == null ? Dinheiro.ZERO : dinheiro(v[4]),
-                    d == null ? 0 : contagem(d[1]), d == null ? Dinheiro.ZERO : dinheiro(d[2])));
+                    d == null ? 0 : contagem(d[1]), d == null ? Dinheiro.ZERO : dinheiro(d[2]), c));
         }
+        Canceladas todas = canceladas.values().stream().reduce(Canceladas.NENHUMA, Canceladas::mais);
         Dia total = dia(null, dias.stream().mapToLong(Dia::vendas).sum(), somar(dias, Dia::bruto),
                 somar(dias, Dia::descontos), somar(dias, Dia::vendido),
-                dias.stream().mapToLong(Dia::devolucoes).sum(), somar(dias, Dia::devolvido));
+                dias.stream().mapToLong(Dia::devolucoes).sum(), somar(dias, Dia::devolvido), todas);
         return p.com(dias, total);
     }
 
+    /** Vendas canceladas (quantas e o total delas): ficam fora do ticket médio (AUDITORIA #50). */
+    private record Canceladas(long quantidade, BigDecimal valor) {
+        static final Canceladas NENHUMA = new Canceladas(0, Dinheiro.ZERO);
+
+        Canceladas mais(Canceladas o) {
+            return new Canceladas(quantidade + o.quantidade, valor.add(o.valor));
+        }
+    }
+
     private static Dia dia(LocalDate dia, long vendas, BigDecimal bruto, BigDecimal descontos, BigDecimal vendido,
-                           long devolucoes, BigDecimal devolvido) {
+                           long devolucoes, BigDecimal devolvido, Canceladas canceladas) {
         return new Dia(dia, vendas, bruto, descontos, vendido, devolucoes, devolvido, vendido.subtract(devolvido),
-                ticketMedio(vendido, vendas));
+                ticketMedio(vendido.subtract(canceladas.valor()), vendas - canceladas.quantidade()));
     }
 
     // ---------- por forma de pagamento ----------
@@ -128,10 +142,12 @@ public class RelatorioVendasService {
             formas.add(new Forma(forma, v == null ? 0 : contagem(v[1]), entrou, d == null ? 0 : contagem(d[1]), saiu,
                     entrou.subtract(saiu)));
         }
-        // no total, a contagem é de vendas e devoluções distintas (pagamento misto conta uma vez)
+        // no total, a contagem é de vendas e devoluções distintas (pagamento misto conta uma vez); as
+        // devoluções pelo caixa de onde saiu o reembolso, como nas linhas
         RelatorioVendas<Dia, Dia> dias = porDia(filtro);
         Forma total = new Forma(null, dias.total().vendas(), somar(formas, Forma::recebido),
-                dias.total().devolucoes(), somar(formas, Forma::reembolsado), somar(formas, Forma::liquido));
+                repo.contarDevolucoesPeloCaixa(p.inicio(), p.fim(), p.operador()), somar(formas, Forma::reembolsado),
+                somar(formas, Forma::liquido));
         return p.com(formas, total);
     }
 
@@ -142,7 +158,9 @@ public class RelatorioVendasService {
         Map<String, Object[]> vendas = new HashMap<>();
         Map<String, Object[]> devolucoes = new HashMap<>();
         Map<String, String> nomes = new HashMap<>();
+        Map<String, Canceladas> canceladas = new HashMap<>();
         for (Object[] r : repo.vendasPorOperador(p.inicio(), p.fim(), p.operador())) {
+            canceladas.put((String) r[0], new Canceladas(contagem(r[4]), dinheiro(r[5])));
             vendas.put((String) r[0], r);
             nomes.put((String) r[0], (String) r[1]);
         }
@@ -156,19 +174,20 @@ public class RelatorioVendasService {
             Object[] d = devolucoes.get(login);
             linhas.add(operador(login, nomes.get(login), v == null ? 0 : contagem(v[2]),
                     v == null ? Dinheiro.ZERO : dinheiro(v[3]), d == null ? 0 : contagem(d[2]),
-                    d == null ? Dinheiro.ZERO : dinheiro(d[3])));
+                    d == null ? Dinheiro.ZERO : dinheiro(d[3]), canceladas.getOrDefault(login, Canceladas.NENHUMA)));
         }
         linhas.sort(Comparator.comparing(Operador::liquido).reversed().thenComparing(Operador::operador));
+        Canceladas todas = canceladas.values().stream().reduce(Canceladas.NENHUMA, Canceladas::mais);
         Operador total = operador(null, null, linhas.stream().mapToLong(Operador::vendas).sum(),
                 somar(linhas, Operador::vendido), linhas.stream().mapToLong(Operador::devolucoes).sum(),
-                somar(linhas, Operador::devolvido));
+                somar(linhas, Operador::devolvido), todas);
         return p.com(linhas, total);
     }
 
     private static Operador operador(String login, String nome, long vendas, BigDecimal vendido, long devolucoes,
-                                     BigDecimal devolvido) {
+                                     BigDecimal devolvido, Canceladas canceladas) {
         return new Operador(login, nome, vendas, vendido, devolucoes, devolvido, vendido.subtract(devolvido),
-                ticketMedio(vendido, vendas));
+                ticketMedio(vendido.subtract(canceladas.valor()), vendas - canceladas.quantidade()));
     }
 
     // ---------- por produto ----------
@@ -325,10 +344,15 @@ public class RelatorioVendasService {
     // ---------- filtro e conversões ----------
 
     private static Periodo resolver(Filtro f) {
+        Periodos.conferirAno(f.de(), "de");
+        Periodos.conferirAno(f.ate(), "ate");
         LocalDate ate = f.ate() != null ? f.ate() : (f.de() != null ? f.de() : LocalDate.now());
         LocalDate de = f.de() != null ? f.de() : ate;
         if (de.isAfter(ate)) {
             throw new CampoInvalidoException("de", "A data inicial deve ser anterior ou igual à final");
+        }
+        if (Periodos.longoDemais(de, ate)) {
+            throw new CampoInvalidoException("de", Periodos.mensagemLongoDemais());
         }
         boolean veTodos = UsuarioLogado.possui(Perfil.ADMIN) || UsuarioLogado.possui(Perfil.VENDAS);
         String operador = veTodos

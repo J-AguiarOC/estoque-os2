@@ -1,5 +1,6 @@
 package com.estoque.repository;
 
+import com.estoque.dto.EstoqueValorItem;
 import com.estoque.model.Produto;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -53,6 +54,14 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long> {
             + "order by p.quantidadeEstoque, p.nome")
     List<Produto> findAbaixoDoMinimo();
 
-    @Query("select p from Produto p where p.ativo = true and p.quantidadeEstoque > 0 order by p.nome")
-    List<Produto> findComEstoque();
+    /**
+     * Itens do valor do estoque como projeção (AUDITORIA #23): só as colunas usadas, sem entidades no
+     * contexto de persistência. Os totais são somados desta mesma lista, para baterem com as linhas.
+     */
+    @Query("""
+            select new com.estoque.dto.EstoqueValorItem(p.id, p.sku, p.nome, p.unidade, p.quantidadeEstoque,
+                   p.precoCusto, p.precoVenda)
+            from Produto p where p.ativo = true and p.quantidadeEstoque > 0 order by p.nome
+            """)
+    List<EstoqueValorItem> itensComEstoque();
 }

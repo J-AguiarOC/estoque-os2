@@ -143,7 +143,7 @@ class RelatorioVendasIntegrationTest extends IntegrationTestBase {
         assertValor(ontem.get("vendido"), "29.00");
         assertThat(ontem.get("devolucoes").asLong()).isZero();
         assertValor(ontem.get("liquido"), "29.00");
-        assertValor(ontem.get("ticketMedio"), "14.50");
+        assertValor(ontem.get("ticketMedio"), "20.00"); // a venda cancelada (9,00) fica fora (#50)
 
         JsonNode hoje = r.at("/linhas/1");
         assertThat(hoje.get("dia").asText()).isEqualTo(HOJE);
@@ -159,7 +159,7 @@ class RelatorioVendasIntegrationTest extends IntegrationTestBase {
         assertValor(total.get("vendido"), "67.00");
         assertValor(total.get("devolvido"), "19.00");
         assertValor(total.get("liquido"), "48.00");
-        assertValor(total.get("ticketMedio"), "16.75");
+        assertValor(total.get("ticketMedio"), "19.33"); // (67 − 9) / 3
     }
 
     @Test
@@ -264,7 +264,7 @@ class RelatorioVendasIntegrationTest extends IntegrationTestBase {
         assertThat(op1.get("devolucoes").asLong()).isEqualTo(2);
         assertValor(op1.get("devolvido"), "19.00");
         assertValor(op1.get("liquido"), "31.00");
-        assertValor(op1.get("ticketMedio"), "16.67");
+        assertValor(op1.get("ticketMedio"), "20.50"); // (50 − 9) / 2
         assertValor(r.at("/linhas/1/liquido"), "17.00");
         assertThat(r.at("/total/vendas").asLong()).isEqualTo(4);
     }
@@ -358,9 +358,9 @@ class RelatorioVendasIntegrationTest extends IntegrationTestBase {
                 .endsWith("Total;4;67,00;2;19,00;48,00\r\n");
 
         String dias = csvDe("periodo");
-        assertThat(dias).contains(LocalDate.now().minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ";2;30,00;1,00;29,00;0;0,00;29,00;14,50")
-                .endsWith("Total;4;68,00;1,00;67,00;2;19,00;48,00;16,75\r\n");
-        assertThat(csvDe("operadores")).contains("op1;Operador Um;3;50,00;2;19,00;31,00;16,67");
+        assertThat(dias).contains(LocalDate.now().minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ";2;30,00;1,00;29,00;0;0,00;29,00;20,00")
+                .endsWith("Total;4;68,00;1,00;67,00;2;19,00;48,00;19,33\r\n");
+        assertThat(csvDe("operadores")).contains("op1;Operador Um;3;50,00;2;19,00;31,00;20,50");
         assertThat(csvDe("produtos")).contains("1;CAB-1;Produto CAB-1;UN;4,000;28,00;0,000;0,00;4,000;28,00")
                 .endsWith(";Total;;;;67,00;;19,00;;48,00\r\n");
         assertThat(csvDe("devolucoes")).contains("Devolução;1;op1;admin;Peça errada;")
@@ -403,4 +403,71 @@ class RelatorioVendasIntegrationTest extends IntegrationTestBase {
             mvc.perform(get("/api/relatorios/vendas/" + rota).with(ESTOQUISTA)).andExpect(status().isForbidden());
         }
     }
+
+    // ---------- revisão da auditoria (#46, #47, #48) ----------
+
+    private long caixaAberto(String login) {
+        return jdbc.queryForObject("SELECT c.id FROM caixas c JOIN usuarios u ON u.id = c.operador_id "
+                + "WHERE u.login = ? AND c.status = 'ABERTO'", Long.class, login);
+    }
+
+    private void fechar(RequestPostProcessor quem, long caixa) throws Exception {
+        mvc.perform(post("/api/caixas/{id}/fechar", caixa).with(quem).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contagens\":[{\"forma\":\"DINHEIRO\",\"valorContado\":0}]}"))
+                .andExpect(status().isOk());
+    }
+
+    /** #46: o líquido por forma do relatório bate com vendas − reembolsos dos fechamentos dos caixas. */
+    @Test
+    void relatorioPorFormaConciliaComOFechamentoDosCaixas() throws Exception {
+        fechar(OP1, caixaAberto("op1"));
+        fechar(OP2, caixaAberto("op2"));
+        JsonNode formas = relatorio("formas", ADMIN, "de", ONTEM, "ate", HOJE).get("linhas");
+        JsonNode caixas = relatorio("caixas", ADMIN, "de", HOJE, "ate", HOJE).at("/total/formas");
+        assertThat(formas).hasSize(4);
+        for (JsonNode linha : formas) {
+            String forma = linha.get("forma").asText();
+            JsonNode doCaixa = null;
+            for (JsonNode f : caixas) {
+                if (f.get("forma").asText().equals(forma)) {
+                    doCaixa = f;
+                }
+            }
+            assertThat(doCaixa).as(forma).isNotNull();
+            assertThat(linha.get("liquido").decimalValue()).as(forma)
+                    .isEqualByComparingTo(doCaixa.get("vendas").decimalValue().subtract(doCaixa.get("reembolsos").decimalValue()));
+        }
+    }
+
+    /** #47: com filtro de operador, o reembolso conta para quem o pagou do próprio caixa, como no fechamento. */
+    @Test
+    void reembolsoPorFormaContaParaOCaixaDeOndeSaiu() throws Exception {
+        long v4 = jdbc.queryForObject("SELECT id FROM vendas WHERE chave_idempotencia = 'v4-chave-hoje'", Long.class);
+        fechar(OP1, caixaAberto("op1"));
+        abrirCaixa(ADMIN);
+        mvc.perform(post("/api/vendas/{id}/devolucoes", v4).with(ADMIN).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"Defeito\",\"itens\":[{\"produtoId\":%d,\"quantidade\":1}]}".formatted(cabo)))
+                .andExpect(status().isOk());
+
+        JsonNode op1 = relatorio("formas", ADMIN, "de", HOJE, "ate", HOJE, "operador", "op1");
+        JsonNode admin = relatorio("formas", ADMIN, "de", HOJE, "ate", HOJE, "operador", "admin");
+        // os 19,00 do cenário saíram do caixa do op1 (ainda aberto); os 7,00 de agora, do caixa do admin
+        assertValor(op1.at("/total/reembolsado"), "19.00");
+        assertValor(admin.at("/linhas/3/reembolsado"), "7.00"); // CREDITO, do caixa do admin
+        assertThat(admin.at("/linhas/3/forma").asText()).isEqualTo("CREDITO");
+        assertThat(admin.at("/total/devolucoes").asLong()).isEqualTo(1);
+    }
+
+    /** #48: período sem limite ou com data absurda dá 400, não 500 nem uma consulta da tabela inteira. */
+    @Test
+    void periodoLongoOuAbsurdoDa400() throws Exception {
+        mvc.perform(get("/api/relatorios/vendas/periodo").with(ADMIN).param("de", "2026-01-01")
+                        .param("ate", "+999999999-12-31"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/relatorios/vendas/produtos").with(ADMIN).param("de", "2024-01-01")
+                        .param("ate", "2026-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.de").value(containsString("366")));
+    }
 }
+

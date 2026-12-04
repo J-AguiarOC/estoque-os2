@@ -11,6 +11,7 @@ import com.estoque.repository.MovimentacaoRepository;
 import com.estoque.repository.ProdutoRepository;
 import com.estoque.util.Csv;
 import com.estoque.util.Dinheiro;
+import com.estoque.util.Periodos;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,9 +38,9 @@ public class RelatorioService {
         return produtos.findAbaixoDoMinimo().stream().map(ProdutoResponse::from).toList();
     }
 
-    /** Uma única consulta; totais calculados a partir da mesma lista. */
+    /** Uma única consulta (projeção); totais calculados a partir da mesma lista. */
     public EstoqueValorResponse valorEstoque() {
-        List<EstoqueValorItem> itens = produtos.findComEstoque().stream().map(EstoqueValorItem::from).toList();
+        List<EstoqueValorItem> itens = produtos.itensComEstoque();
         BigDecimal custo = somar(itens, EstoqueValorItem::valorCusto);
         BigDecimal venda = somar(itens, EstoqueValorItem::valorVenda);
         return new EstoqueValorResponse(custo, venda, venda.subtract(custo), itens);
@@ -47,13 +48,17 @@ public class RelatorioService {
 
     /**
      * Curva ABC sobre o valor das SAÍDAS no período, descontadas as devoluções de venda feitas no período
-     * (datas inclusivas; padrão: últimos 30 dias).
+     * (datas inclusivas; padrão: últimos 30 dias; no máximo {@value Periodos#MAXIMO_DIAS} dias, 422).
      */
     public CurvaAbcResponse curvaAbc(LocalDate inicio, LocalDate fim) {
         LocalDate ate = fim != null ? fim : LocalDate.now();
         LocalDate de = inicio != null ? inicio : ate.minusDays(JANELA_PADRAO_DIAS);
         if (de.isAfter(ate)) {
             throw new BusinessException("A data inicial não pode ser posterior à data final");
+        }
+        if (de.getYear() < Periodos.ANO_MINIMO || ate.getYear() > Periodos.ANO_MAXIMO || Periodos.longoDemais(de, ate)) {
+            throw new BusinessException(Periodos.mensagemLongoDemais() + ", entre %d e %d"
+                    .formatted(Periodos.ANO_MINIMO, Periodos.ANO_MAXIMO));
         }
         List<ConsumoProduto> consumos = movimentacoes.consumoPorProduto(
                 de.atStartOfDay(), ate.plusDays(1).atStartOfDay());
