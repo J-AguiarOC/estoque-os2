@@ -3,6 +3,7 @@ package com.estoque.model;
 import com.estoque.exception.BusinessException;
 import com.estoque.util.Dinheiro;
 import com.estoque.util.Quantidade;
+import com.estoque.util.Formato;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -113,7 +114,7 @@ public class Produto {
             }
             if (!Quantidade.ehInteira(quantidadeEstoque)) {
                 throw new BusinessException("Não é possível mudar %s para %s: o saldo atual (%s) é fracionado"
-                        .formatted(normalizarSku(sku), novaUnidade, Quantidade.formatar(quantidadeEstoque, unidade)));
+                        .formatted(normalizarSku(sku), novaUnidade, Formato.quantidade(quantidadeEstoque, unidade)));
             }
         }
         this.sku = normalizarSku(sku);
@@ -155,7 +156,7 @@ public class Produto {
         BigDecimal q = Quantidade.de(quantidade);
         if (!unidade.fracionavel() && !Quantidade.ehInteira(q)) {
             throw new BusinessException("Produto %s é controlado em %s e só aceita quantidade inteira (recebido %s)"
-                    .formatted(sku, unidade, q.toPlainString().replace('.', ',')));
+                    .formatted(sku, unidade, Formato.quantidade(q, unidade)));
         }
         return q;
     }

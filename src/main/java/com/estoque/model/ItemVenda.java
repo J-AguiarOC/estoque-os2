@@ -3,6 +3,7 @@ package com.estoque.model;
 import com.estoque.exception.BusinessException;
 import com.estoque.util.Dinheiro;
 import com.estoque.util.Quantidade;
+import com.estoque.util.Formato;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -100,7 +101,7 @@ public class ItemVenda {
         }
         if (this.desconto.compareTo(subtotal) > 0) {
             throw new BusinessException("Desconto do produto %s (%s) maior que o valor do item (%s)"
-                    .formatted(sku, this.desconto.toPlainString(), subtotal.toPlainString()));
+                    .formatted(sku, Formato.reais(this.desconto), Formato.reais(subtotal)));
         }
         this.total = subtotal.subtract(this.desconto);
     }

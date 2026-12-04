@@ -1,10 +1,9 @@
 package com.estoque.service;
 
+import com.estoque.util.Formato;
 import org.springframework.web.util.HtmlUtils;
 
 import java.math.BigDecimal;
-import java.text.NumberFormat;
-import java.util.Locale;
 
 /**
  * Monta um cupom de 80 mm em HTML para a impressão do navegador (comprovante de venda e de fechamento de caixa).
@@ -29,8 +28,6 @@ public final class Cupom {
     private static final double MM_POR_PX = 25.4 / 96;
     private static final int MARGENS_MM = 8;
     private static final int FOLGA_MM = 8;
-
-    private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
 
     private static final String ESTILO = """
             body { width: 72mm; margin: 4mm; font: 12px/1.35 monospace; color: #000; background: #fff; }
@@ -113,7 +110,7 @@ public final class Cupom {
 
     /** R$ no formato brasileiro (R$ 1.234,56), com espaço comum depois do símbolo. */
     public static String reais(BigDecimal valor) {
-        return NumberFormat.getCurrencyInstance(PT_BR).format(valor).replace(' ', ' ');
+        return Formato.reais(valor);
     }
 
     private Cupom bloco(String classe, String texto, double respiroPx) {

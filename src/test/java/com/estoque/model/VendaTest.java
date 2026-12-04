@@ -102,7 +102,7 @@ class VendaTest {
                 List.of(pag(FormaPagamento.PIX, "60"), pag(FormaPagamento.DINHEIRO, "39.99"))))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("Pagamento insuficiente")
-                .hasMessageContaining("faltam 0.01");
+                .hasMessageContaining("faltam R$ 0,01");
     }
 
     @Test

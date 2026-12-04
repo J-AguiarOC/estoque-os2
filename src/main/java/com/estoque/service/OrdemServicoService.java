@@ -26,6 +26,7 @@ import com.estoque.util.Dinheiro;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import com.estoque.util.Like;
+import com.estoque.util.Formato;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -206,7 +207,7 @@ public class OrdemServicoService {
             if (manual && mudou) {
                 auditoria.registrar(AcaoAuditada.PRECO_MANUAL_ITEM_OS, ENTIDADE, os.getId(), "precoUnitario",
                         anterior != null ? anterior : p.getPrecoVenda(), preco,
-                        "Produto %s (preço de venda %s)".formatted(p.getSku(), p.getPrecoVenda().toPlainString()));
+                        "Produto %s (preço de venda %s)".formatted(p.getSku(), Formato.reais(p.getPrecoVenda())));
             }
         }
     }

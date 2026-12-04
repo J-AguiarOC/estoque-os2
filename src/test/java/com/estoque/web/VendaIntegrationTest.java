@@ -196,7 +196,7 @@ class VendaIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.detail").value(containsString("Estoque insuficiente")))
                 .andExpect(jsonPath("$.detail").value(containsString("POR-1")))
-                .andExpect(jsonPath("$.detail").value(containsString("disponível 1,000 UN, necessário 3,000 UN")));
+                .andExpect(jsonPath("$.detail").value(containsString("disponível 1 UN, necessário 3 UN")));
 
         assertSaldo(parafuso, "10");
         assertSaldo(porca, "1");

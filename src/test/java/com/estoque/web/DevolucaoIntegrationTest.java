@@ -189,7 +189,7 @@ class DevolucaoIntegrationTest extends IntegrationTestBase {
         assertThat(registros.get(0).get("USUARIO_LOGIN")).isEqualTo("admin");
         assertThat(registros.get(0).get("VALOR_ANTERIOR")).isEqualTo("CONCLUIDA");
         assertThat(registros.get(0).get("VALOR_NOVO")).isEqualTo("CANCELADA");
-        assertThat((String) registros.get(0).get("DETALHE")).contains("Cliente desistiu da compra").contains("95.00");
+        assertThat((String) registros.get(0).get("DETALHE")).contains("Cliente desistiu da compra").contains("R$ 95,00");
     }
 
     @Test
@@ -241,7 +241,7 @@ class DevolucaoIntegrationTest extends IntegrationTestBase {
         assertThat(registros.get(0).get("ACAO")).isEqualTo("DEVOLUCAO_VENDA");
         assertThat(registros.get(0).get("VALOR_ANTERIOR")).isEqualTo("0.00");
         assertThat(registros.get(0).get("VALOR_NOVO")).isEqualTo("10.00");
-        assertThat((String) registros.get(0).get("DETALHE")).contains("Sobrou na obra").contains("FIO-1 x 0.25");
+        assertThat((String) registros.get(0).get("DETALHE")).contains("Sobrou na obra").contains("FIO-1 x 0,25 KG");
     }
 
     /** Duas devoluções e depois o cancelamento do resto: o devolvido fecha no centavo com o total pago. */
@@ -429,7 +429,7 @@ class DevolucaoIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.detail").value(containsString("Informe como o valor")));
         devolver(id, ADMIN, umItem.formatted(parafuso, ",\"reembolsos\":[{\"forma\":\"PIX\",\"valor\":5}]"))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.detail").value(containsString("somam 5.00")));
+                .andExpect(jsonPath("$.detail").value(containsString("somam R$ 5,00")));
         devolver(id, ADMIN, umItem.formatted(parafuso,
                 ",\"reembolsos\":[{\"forma\":\"PIX\",\"valor\":5},{\"forma\":\"PIX\",\"valor\":5}]"))
                 .andExpect(status().isBadRequest())

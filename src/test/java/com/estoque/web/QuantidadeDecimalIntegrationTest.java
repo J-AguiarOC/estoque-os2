@@ -75,7 +75,7 @@ class QuantidadeDecimalIntegrationTest extends IntegrationTestBase {
 
         assertThatThrownBy(() -> ordemServicoService.finalizar(os, null))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("disponível 2,000 M, necessário 2,500 M");
+                .hasMessageContaining("disponível 2 M, necessário 2,5 M");
         assertSaldo(cabo, "2");
     }
 

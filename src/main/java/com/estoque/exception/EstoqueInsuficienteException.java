@@ -2,7 +2,7 @@ package com.estoque.exception;
 
 import com.estoque.model.Produto;
 import com.estoque.model.UnidadeMedida;
-import com.estoque.util.Quantidade;
+import com.estoque.util.Formato;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -23,8 +23,8 @@ public class EstoqueInsuficienteException extends BusinessException {
 
         String texto() {
             return "%s - %s (disponível %s, necessário %s)".formatted(sku, nome,
-                    Quantidade.formatar(disponivel, unidade),
-                    Quantidade.formatar(necessario, unidade));
+                    Formato.quantidade(disponivel, unidade),
+                    Formato.quantidade(necessario, unidade));
         }
     }
 

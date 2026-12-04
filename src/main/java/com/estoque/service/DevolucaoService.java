@@ -24,6 +24,7 @@ import com.estoque.repository.UsuarioRepository;
 import com.estoque.repository.VendaRepository;
 import com.estoque.security.UsuarioLogado;
 import com.estoque.util.Dinheiro;
+import com.estoque.util.Formato;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -127,7 +128,7 @@ public class DevolucaoService {
         BigDecimal emDinheiro = devolucao.reembolsadoEm(FormaPagamento.DINHEIRO);
         if (emDinheiro.compareTo(dinheiroNaGaveta) > 0) {
             throw new BusinessException("Dinheiro insuficiente no caixa %d para reembolsar %s em dinheiro"
-                    .formatted(caixa.getId(), emDinheiro.toPlainString()));
+                    .formatted(caixa.getId(), Formato.reais(emDinheiro)));
         }
         String observacao = limitar("Devolução da venda #%d: %s".formatted(venda.getNumero(), devolucao.getMotivo()));
         for (ItemDevolucao item : devolucao.getItens()) {
@@ -154,10 +155,10 @@ public class DevolucaoService {
 
     private void auditar(Venda venda, Devolucao d, StatusVenda statusAnterior, BigDecimal devolvidoAntes) {
         String itens = d.getItens().stream()
-                .map(i -> i.getItemVenda().getSku() + " x " + i.getQuantidade().stripTrailingZeros().toPlainString())
+                .map(i -> i.getItemVenda().getSku() + " x " + Formato.quantidade(i.getQuantidade(), i.getItemVenda().getUnidade()))
                 .collect(Collectors.joining(", "));
         String detalhe = limitar("Venda #%d - devolvido %s (%s) - motivo: %s".formatted(venda.getNumero(),
-                d.getValor().toPlainString(), itens, d.getMotivo()));
+                Formato.reais(d.getValor()), itens, d.getMotivo()));
         if (venda.getStatus() != statusAnterior) {
             auditoria.registrar(AcaoAuditada.CANCELAMENTO_VENDA, ENTIDADE, venda.getId(), "status",
                     statusAnterior, venda.getStatus(), detalhe);

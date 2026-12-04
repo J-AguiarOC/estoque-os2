@@ -3,6 +3,7 @@ package com.estoque.model;
 import com.estoque.exception.BusinessException;
 import com.estoque.util.Dinheiro;
 import com.estoque.util.Rateio;
+import com.estoque.util.Formato;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -165,7 +166,7 @@ public class Venda {
         }
         if (subtotal.compareTo(VALOR_MAXIMO) > 0) {
             throw new BusinessException("Valor da venda acima do máximo permitido (%s)"
-                    .formatted(VALOR_MAXIMO.toPlainString()));
+                    .formatted(Formato.reais(VALOR_MAXIMO)));
         }
         BigDecimal desconto = Dinheiro.de(descontoVenda);
         BigDecimal aposItens = subtotal.subtract(descontoItens);
@@ -174,7 +175,7 @@ public class Venda {
         }
         if (desconto.compareTo(aposItens) > 0) {
             throw new BusinessException("Desconto da venda (%s) maior que o valor dos itens (%s)"
-                    .formatted(desconto.toPlainString(), aposItens.toPlainString()));
+                    .formatted(Formato.reais(desconto), Formato.reais(aposItens)));
         }
         v.subtotal = subtotal;
         v.descontoItens = descontoItens;
@@ -216,11 +217,11 @@ public class Venda {
         BigDecimal pago = naoDinheiro.add(dinheiro);
         if (pago.compareTo(total) < 0) {
             throw new BusinessException("Pagamento insuficiente: total %s, pago %s, faltam %s"
-                    .formatted(total.toPlainString(), pago.toPlainString(), total.subtract(pago).toPlainString()));
+                    .formatted(Formato.reais(total), Formato.reais(pago), Formato.reais(total.subtract(pago))));
         }
         if (naoDinheiro.compareTo(total) > 0) {
             throw new BusinessException("PIX e cartão somam %s, mais que o total %s: troco só em dinheiro"
-                    .formatted(naoDinheiro.toPlainString(), total.toPlainString()));
+                    .formatted(Formato.reais(naoDinheiro), Formato.reais(total)));
         }
         BigDecimal dinheiroAplicado = total.subtract(naoDinheiro);
         if (pagamentosEmDinheiro == 1 && dinheiroAplicado.signum() == 0) {
@@ -350,7 +351,7 @@ public class Venda {
                 return List.of(new NovoReembolso(disponivel.keySet().iterator().next(), valor));
             }
             throw new BusinessException("Informe como o valor de %s volta ao cliente (reembolsos por forma de pagamento)"
-                    .formatted(valor.toPlainString()));
+                    .formatted(Formato.reais(valor)));
         }
 
         Map<FormaPagamento, BigDecimal> pedidoPorForma = new EnumMap<>(FormaPagamento.class);
@@ -365,13 +366,13 @@ public class Venda {
         }
         if (soma.compareTo(valor) != 0) {
             throw new BusinessException("Os reembolsos somam %s, mas o valor devolvido é %s"
-                    .formatted(soma.toPlainString(), valor.toPlainString()));
+                    .formatted(Formato.reais(soma), Formato.reais(valor)));
         }
         for (Map.Entry<FormaPagamento, BigDecimal> e : pedidoPorForma.entrySet()) {
             BigDecimal limite = disponivel.getOrDefault(e.getKey(), Dinheiro.ZERO);
             if (e.getValue().compareTo(limite) > 0) {
                 throw new BusinessException("Reembolso em %s (%s) maior que o pago nessa forma e ainda não devolvido (%s)"
-                        .formatted(e.getKey(), e.getValue().toPlainString(), limite.toPlainString()));
+                        .formatted(e.getKey(), Formato.reais(e.getValue()), Formato.reais(limite)));
             }
         }
         return pedidos;

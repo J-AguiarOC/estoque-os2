@@ -2,6 +2,7 @@ package com.estoque.model;
 
 import com.estoque.exception.BusinessException;
 import com.estoque.util.Dinheiro;
+import com.estoque.util.Formato;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -156,7 +157,7 @@ public class OrdemServico {
                 .map(ItemOrdemServico::getSubtotal)
                 .reduce(this.valorMaoDeObra, BigDecimal::add);
         if (this.valorTotal.compareTo(VALOR_MAXIMO) > 0) {
-            throw new BusinessException("Total da OS acima do máximo permitido (%s)".formatted(VALOR_MAXIMO.toPlainString()));
+            throw new BusinessException("Total da OS acima do máximo permitido (%s)".formatted(Formato.reais(VALOR_MAXIMO)));
         }
     }
 

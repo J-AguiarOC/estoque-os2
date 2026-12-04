@@ -32,6 +32,7 @@ import com.estoque.repository.UsuarioRepository;
 import com.estoque.repository.VendaRepository;
 import com.estoque.security.UsuarioLogado;
 import com.estoque.util.Dinheiro;
+import com.estoque.util.Formato;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -132,8 +133,8 @@ public class VendaService {
         }
         Optional<BigDecimal> limite = limites.de(operador.getPerfil());
         if (limite.isPresent() && venda.descontoExcede(limite.get())) {
-            throw new BusinessException("Desconto de %s%% acima do limite de %s%% do perfil %s: só o ADMIN autoriza"
-                    .formatted(venda.percentualDesconto().toPlainString(), limite.get().toPlainString(),
+            throw new BusinessException("Desconto de %s acima do limite de %s do perfil %s: só o ADMIN autoriza"
+                    .formatted(Formato.percentual(venda.percentualDesconto()), Formato.percentual(limite.get()),
                             operador.getPerfil()));
         }
 
@@ -276,7 +277,7 @@ public class VendaService {
             auditoria.registrar(AcaoAuditada.DESCONTO_ACIMA_LIMITE, ENTIDADE, venda.getId(), "desconto",
                     limiteGeral.toPlainString() + "%", venda.percentualDesconto().toPlainString() + "%",
                     "Venda #%d - desconto %s sobre %s".formatted(venda.getNumero(),
-                            venda.getDescontoTotal().toPlainString(), venda.getSubtotal().toPlainString()));
+                            Formato.reais(venda.getDescontoTotal()), Formato.reais(venda.getSubtotal())));
         }
     }
 

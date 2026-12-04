@@ -247,7 +247,7 @@ class DevolucaoVendaTest {
 
         assertThatThrownBy(() -> venda.devolver(devolver(a, "1"), "Defeito", "admin", caixa(), null))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("Informe como o valor de 10.00 volta ao cliente");
+                .hasMessageContaining("Informe como o valor de R$ 10,00 volta ao cliente");
         assertThat(a.getQuantidadeDevolvida()).isEqualByComparingTo("0"); // nada pela metade
     }
 
@@ -260,11 +260,11 @@ class DevolucaoVendaTest {
         assertThatThrownBy(() -> venda.devolver(devolver(a, "1"), "Defeito", "admin", caixa(),
                 List.of(new NovoReembolso(FormaPagamento.PIX, v("9.99")))))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("somam 9.99, mas o valor devolvido é 10.00");
+                .hasMessageContaining("somam R$ 9,99, mas o valor devolvido é R$ 10,00");
         assertThatThrownBy(() -> venda.devolver(devolver(a, "2"), "Defeito", "admin", caixa(),
                 List.of(new NovoReembolso(FormaPagamento.DINHEIRO, v("20")))))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("Reembolso em DINHEIRO (20.00) maior que o pago nessa forma");
+                .hasMessageContaining("Reembolso em DINHEIRO (R$ 20,00) maior que o pago nessa forma");
         assertThatThrownBy(() -> venda.devolver(devolver(a, "1"), "Defeito", "admin", caixa(),
                 List.of(new NovoReembolso(FormaPagamento.CREDITO, v("10")))))
                 .isInstanceOf(BusinessException.class)
