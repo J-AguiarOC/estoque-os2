@@ -10,8 +10,12 @@ import java.nio.charset.StandardCharsets;
 /** Respostas que não são JSON: arquivo CSV para baixar e cupom HTML para imprimir. */
 final class Respostas {
 
-    /** O cupom só tem estilo embutido: nada de script, nada externo. */
-    static final String CSP_CUPOM = "default-src 'none'; style-src 'unsafe-inline'";
+    /**
+     * O cupom só tem estilo embutido: nada de script, nada externo. Aberto direto numa aba, fica numa origem
+     * isolada (sandbox) e nenhum site o embute (AUDITORIA #59). A tela o mostra num iframe srcdoc com sandbox,
+     * que não depende deste cabeçalho.
+     */
+    static final String CSP_CUPOM = "default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'none'";
 
     private Respostas() {
     }
@@ -27,6 +31,7 @@ final class Respostas {
         return ResponseEntity.ok()
                 .contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
                 .header("Content-Security-Policy", CSP_CUPOM)
+                .header("X-Content-Type-Options", "nosniff") // explícito: não depende do padrão do Spring Security
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(html);
     }

@@ -457,6 +457,10 @@ class DevolucaoIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(header().string("Content-Security-Policy", containsString("default-src 'none'")))
+                // #59: aberto direto numa aba, o cupom fica isolado e não pode ser embutido por outro site
+                .andExpect(header().string("Content-Security-Policy", containsString("sandbox")))
+                .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(content().string(containsString("Venda nº 1")))
                 .andExpect(content().string(containsString("Parafuso &lt;b&gt;sextavado&lt;/b&gt;")))
                 .andExpect(content().string(not(containsString("<b>sextavado"))))
