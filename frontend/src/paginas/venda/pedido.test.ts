@@ -24,6 +24,18 @@ describe('montarPedido', () => {
     });
   });
 
+  it('manda o cliente só quando identificado', () => {
+    expect(montarPedido(carrinho, [])).not.toHaveProperty('clienteId');
+    expect(montarPedido({ ...carrinho, cliente: { id: 7, nome: 'Maria' } }, [])).toMatchObject({ clienteId: 7 });
+  });
+
+  it('trocar o cliente muda o pedido, então a chave de idempotência é outra', () => {
+    const comMaria = montarPedido({ ...carrinho, cliente: { id: 7, nome: 'Maria' } }, []);
+    const semCliente = montarPedido(carrinho, []);
+    const primeira = chaveDoPedido(null, semCliente, () => 'k1');
+    expect(chaveDoPedido(primeira, comMaria, () => 'k2').chave).toBe('k2');
+  });
+
   it('sem desconto da venda, o campo não vai', () => {
     expect(montarPedido({ ...carrinho, descontoVenda: 0 }, [])).not.toHaveProperty('desconto');
   });

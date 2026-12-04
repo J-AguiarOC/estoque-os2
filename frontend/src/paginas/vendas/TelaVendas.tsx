@@ -100,6 +100,7 @@ export function TelaVendas() {
                 <th className="num">Nº</th>
                 <th>Data e hora</th>
                 <th>Operador</th>
+                <th>Cliente</th>
                 <th className="num">Caixa</th>
                 <th>Situação</th>
                 <th className="num">Total</th>
@@ -113,6 +114,7 @@ export function TelaVendas() {
                   <td className="num">{v.numero}</td>
                   <td>{formatarDataHora(v.dataHora)}</td>
                   <td>{v.operador}</td>
+                  <td>{v.clienteNome ?? ''}</td>
                   <td className="num">{v.caixaId}</td>
                   <td>
                     <span className={`etiqueta ${v.status === 'CANCELADA' ? 'cancelada' : 'ok'}`}>

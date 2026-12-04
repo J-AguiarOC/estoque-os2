@@ -12,6 +12,8 @@ public record VendaResumo(
         Long numero,
         Long caixaId,
         String operador,
+        Long clienteId,
+        String clienteNome,
         StatusVenda status,
         LocalDateTime dataHora,
         BigDecimal total,
@@ -19,6 +21,6 @@ public record VendaResumo(
 
     public static VendaResumo from(Venda v) {
         return new VendaResumo(v.getId(), v.getNumero(), v.getCaixa().getId(), v.getOperador().getLogin(),
-                v.getStatus(), v.getDataHora(), v.getTotal(), v.getValorDevolvido());
+                v.getClienteId(), v.getClienteNome(), v.getStatus(), v.getDataHora(), v.getTotal(), v.getValorDevolvido());
     }
 }

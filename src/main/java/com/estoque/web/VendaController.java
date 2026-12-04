@@ -78,8 +78,9 @@ public class VendaController {
             @RequestParam(required = false) Long numero,
             @RequestParam(required = false) Long caixaId,
             @RequestParam(required = false) String operador,
+            @RequestParam(required = false) Long clienteId,
             @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-        return service.listar(new VendaService.Filtro(de, ate, status, numero, caixaId, operador),
+        return service.listar(new VendaService.Filtro(de, ate, status, numero, caixaId, operador, clienteId),
                 Paginacao.semOrdenacao(pageable));
     }
 

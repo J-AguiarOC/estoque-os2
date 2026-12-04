@@ -36,12 +36,13 @@ public interface VendaRepository extends JpaRepository<Venda, Long> {
               and (:numero is null or v.numero = :numero)
               and (:caixaId is null or v.caixa.id = :caixaId)
               and (:operador is null or v.operador.login = :operador)
+              and (:clienteId is null or v.clienteId = :clienteId)
             order by v.dataHora desc, v.id desc
             """)
     Page<Venda> buscar(@Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim,
                        @Param("status") StatusVenda status, @Param("numero") Long numero,
                        @Param("caixaId") Long caixaId, @Param("operador") String operadorLogin,
-                       Pageable pageable);
+                       @Param("clienteId") Long clienteId, Pageable pageable);
 
     /** SELECT ... FOR UPDATE: duas devoluções da mesma venda passam uma de cada vez. Sem fetch join. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

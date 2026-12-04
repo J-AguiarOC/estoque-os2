@@ -151,6 +151,9 @@ export interface VendaResumo {
   numero: number;
   caixaId: number;
   operador: string;
+  /** cliente do cadastro e o nome dele na hora da venda */
+  clienteId: number | null;
+  clienteNome: string | null;
   status: StatusVenda;
   dataHora: string;
   total: number;
@@ -339,11 +342,12 @@ export interface ValorEstoque {
   }[];
 }
 
-/** VendaRequest: precoUnitario e descontos opcionais; dinheiro = valor entregue pelo cliente */
+/** VendaRequest: precoUnitario, descontos e cliente opcionais; dinheiro = valor entregue pelo cliente */
 export interface VendaRequest {
   itens: { produtoId: number; quantidade: number; precoUnitario?: number; desconto?: number }[];
   desconto?: number;
   pagamentos: { forma: FormaPagamento; valor: number }[];
+  clienteId?: number;
 }
 
 export interface ItemVenda {
@@ -367,6 +371,8 @@ export interface VendaResponse {
   numero: number;
   caixaId: number;
   operador: string;
+  clienteId: number | null;
+  clienteNome: string | null;
   status: StatusVenda;
   dataHora: string;
   subtotal: number;

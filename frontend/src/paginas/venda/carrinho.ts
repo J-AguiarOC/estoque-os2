@@ -29,6 +29,13 @@ export interface Carrinho {
   removido: { item: ItemCarrinho; indice: number } | null;
   /** chave de idempotência do pedido em andamento (sobrevive ao F5 com o rascunho) */
   chave: ControleChave | null;
+  /** cliente do cadastro (opcional, escopo 4.2) */
+  cliente: ClienteDaVenda | null;
+}
+
+export interface ClienteDaVenda {
+  id: number;
+  nome: string;
 }
 
 export type AcaoCarrinho =
@@ -43,9 +50,17 @@ export type AcaoCarrinho =
   | { tipo: 'mover'; delta: number }
   | { tipo: 'ajustarAoDisponivel'; faltas: FaltaEstoque[] }
   | { tipo: 'chave'; chave: ControleChave }
+  | { tipo: 'cliente'; cliente: ClienteDaVenda | null }
   | { tipo: 'limpar' };
 
-export const CARRINHO_VAZIO: Carrinho = { itens: [], selecionado: -1, descontoVenda: 0, removido: null, chave: null };
+export const CARRINHO_VAZIO: Carrinho = {
+  itens: [],
+  selecionado: -1,
+  descontoVenda: 0,
+  removido: null,
+  chave: null,
+  cliente: null,
+};
 
 function limitar(indice: number, tamanho: number): number {
   return tamanho === 0 ? -1 : Math.min(Math.max(indice, 0), tamanho - 1);
@@ -111,6 +126,8 @@ export function carrinhoReducer(c: Carrinho, acao: AcaoCarrinho): Carrinho {
     }
     case 'chave':
       return { ...c, chave: acao.chave };
+    case 'cliente':
+      return { ...c, cliente: acao.cliente };
     case 'limpar':
       return CARRINHO_VAZIO;
   }

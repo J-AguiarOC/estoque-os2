@@ -21,6 +21,8 @@ public record VendaResponse(
         Long numero,
         Long caixaId,
         String operador,
+        Long clienteId,
+        String clienteNome,
         StatusVenda status,
         LocalDateTime dataHora,
         BigDecimal subtotal,
@@ -77,7 +79,7 @@ public record VendaResponse(
 
     public static VendaResponse from(Venda v) {
         return new VendaResponse(v.getId(), v.getNumero(), v.getCaixa().getId(), v.getOperador().getLogin(),
-                v.getStatus(), v.getDataHora(), v.getSubtotal(), v.getDescontoItens(), v.getDescontoVenda(),
+                v.getClienteId(), v.getClienteNome(), v.getStatus(), v.getDataHora(), v.getSubtotal(), v.getDescontoItens(), v.getDescontoVenda(),
                 v.getTotal(), v.getTroco(), v.getValorDevolvido(),
                 v.getItens().stream().map(Item::from).toList(),
                 v.getPagamentos().stream().map(PagamentoFeito::from).toList(),

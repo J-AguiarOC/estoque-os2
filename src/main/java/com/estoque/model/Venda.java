@@ -98,6 +98,13 @@ public class Venda {
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal valorDevolvido = Dinheiro.ZERO;
 
+    /** Cliente do cadastro (opcional, escopo 4.2) e o nome dele no momento da venda (retrato). */
+    @Column(name = "cliente_id", updatable = false)
+    private Long clienteId;
+
+    @Column(name = "cliente_nome", length = 120, updatable = false)
+    private String clienteNome;
+
     @Column(nullable = false, length = 64, updatable = false)
     private String chaveIdempotencia;
 
@@ -414,6 +421,17 @@ public class Venda {
     public BigDecimal getTroco() { return troco; }
     public BigDecimal getValorDevolvido() { return valorDevolvido; }
     public String getChaveIdempotencia() { return chaveIdempotencia; }
+    public Long getClienteId() { return clienteId; }
+    public String getClienteNome() { return clienteNome; }
+
+    /** Antes de gravar: o cliente (já conferido como ativo pelo serviço) e o nome dele agora. */
+    public void identificarCliente(Long id, String nome) {
+        if (this.id != null) {
+            throw new IllegalStateException("O cliente é informado antes de gravar a venda");
+        }
+        this.clienteId = id;
+        this.clienteNome = nome;
+    }
     public String getHashRequisicao() { return hashRequisicao; }
     public LocalDateTime getDataHora() { return dataHora; }
     public List<ItemVenda> getItens() { return Collections.unmodifiableList(itens); }

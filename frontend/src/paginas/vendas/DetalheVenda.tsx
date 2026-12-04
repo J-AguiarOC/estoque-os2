@@ -49,7 +49,7 @@ export function DetalheVenda({ id, aoFechar, aoMudar }: Props) {
       {venda && (
         <div className="pilha">
           <p className="suave">
-            {formatarDataHora(venda.dataHora)} · operador {venda.operador} · caixa {venda.caixaId}{' '}
+            {formatarDataHora(venda.dataHora)} · operador {venda.operador}{venda.clienteNome ? ` · cliente ${venda.clienteNome}` : ''} · caixa {venda.caixaId}{' '}
             <span className={`etiqueta ${venda.status === 'CANCELADA' ? 'cancelada' : 'ok'}`}>
               {venda.status === 'CANCELADA' ? 'cancelada' : 'concluída'}
             </span>

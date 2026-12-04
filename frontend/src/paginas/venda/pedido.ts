@@ -22,6 +22,7 @@ export function montarPedido(c: Carrinho, pagamentos: PagamentoTela[]): VendaReq
     })),
     ...(c.descontoVenda > 0 ? { desconto: centavosParaApi(c.descontoVenda) } : {}),
     pagamentos: pagamentos.map((p) => ({ forma: p.forma, valor: centavosParaApi(p.valor) })),
+    ...(c.cliente ? { clienteId: c.cliente.id } : {}),
   };
 }
 

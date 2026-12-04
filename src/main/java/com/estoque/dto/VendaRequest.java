@@ -17,13 +17,20 @@ import java.util.List;
  * <ul>
  *   <li>{@code precoUnitario} do item: opcional; diferente do cadastro, só o ADMIN;</li>
  *   <li>{@code desconto} (item e venda): em reais; acima do limite do perfil, só o ADMIN;</li>
- *   <li>pagamento em dinheiro: {@code valor} é o que o cliente entregou (o troco é calculado).</li>
+ *   <li>pagamento em dinheiro: {@code valor} é o que o cliente entregou (o troco é calculado);</li>
+ *   <li>{@code clienteId}: opcional, cliente ativo do cadastro (escopo 4.2).</li>
  * </ul>
  */
 public record VendaRequest(
         @NotEmpty @Size(max = 200) @Valid List<Item> itens,
         @PositiveOrZero @Digits(integer = 12, fraction = 2) BigDecimal desconto,
-        @NotEmpty @Size(max = 10) @Valid List<Pagamento> pagamentos) {
+        @NotEmpty @Size(max = 10) @Valid List<Pagamento> pagamentos,
+        Long clienteId) {
+
+    /** Venda sem cliente identificado. */
+    public VendaRequest(List<Item> itens, BigDecimal desconto, List<Pagamento> pagamentos) {
+        this(itens, desconto, pagamentos, null);
+    }
 
     public record Item(
             @NotNull Long produtoId,

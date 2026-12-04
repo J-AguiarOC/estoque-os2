@@ -131,3 +131,16 @@ describe('resumir (mesmas contas da API)', () => {
     expect(resumir(CARRINHO_VAZIO)).toMatchObject({ total: 0, problemas: [] });
   });
 });
+
+describe('cliente da venda (escopo 4.2)', () => {
+  it('identifica, troca e remove o cliente sem mexer nos itens; limpar tira o cliente', () => {
+    let c = aplicar(incluir(PARAFUSO, 1000), { tipo: 'cliente', cliente: { id: 7, nome: 'Maria' } });
+    expect(c.cliente).toEqual({ id: 7, nome: 'Maria' });
+    expect(c.itens).toHaveLength(1);
+    c = carrinhoReducer(c, { tipo: 'cliente', cliente: null });
+    expect(c.cliente).toBeNull();
+    c = carrinhoReducer(carrinhoReducer(c, { tipo: 'cliente', cliente: { id: 8, nome: 'João' } }), { tipo: 'limpar' });
+    expect(c).toEqual(CARRINHO_VAZIO);
+  });
+});
+

@@ -36,8 +36,13 @@ class ComprovanteTest {
     }
 
     private static VendaResponse venda(StatusVenda status, List<VendaResponse.Item> itens) {
+        return venda(status, itens, null);
+    }
+
+    private static VendaResponse venda(StatusVenda status, List<VendaResponse.Item> itens, String cliente) {
         BigDecimal total = itens.stream().map(VendaResponse.Item::total).reduce(v("0.00"), BigDecimal::add);
-        return new VendaResponse(10L, 7L, 1L, "caixa1", status, LocalDateTime.of(2026, 12, 2, 14, 30),
+        return new VendaResponse(10L, 7L, 1L, "caixa1", cliente == null ? null : 3L, cliente, status,
+                LocalDateTime.of(2026, 12, 2, 14, 30),
                 total, v("0.00"), v("0.00"), total, v("0.00"), v("0.00"), itens,
                 List.of(new VendaResponse.PagamentoFeito(FormaPagamento.PIX, total, total)), List.of());
     }
@@ -65,6 +70,13 @@ class ComprovanteTest {
                 List.of(item("X\"1", "<img src=x onerror=alert(1)>", "1", "5.00"))));
         assertThat(html).doesNotContain("<img").contains("&lt;img src=x onerror=alert(1)&gt;")
                 .contains("X&quot;1").contains("VENDA CANCELADA");
+    }
+
+    @Test
+    void nomeDoClienteSaiEscapado() {
+        String html = Comprovante.html(venda(StatusVenda.CONCLUIDA, List.of(item("A", "Arruela", "1", "1.00")),
+                "Ana <b>&</b>"));
+        assertThat(html).contains("Cliente: Ana &lt;b&gt;&amp;&lt;/b&gt;").doesNotContain("<b>");
     }
 
     @Test

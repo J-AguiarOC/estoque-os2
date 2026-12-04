@@ -33,7 +33,7 @@ const item = (produtoId: number, quantidade: number, devolvida = 0, unidade: Ite
 });
 
 const venda = (over: Partial<VendaResponse> = {}): VendaResponse => ({
-  id: 1, numero: 1, caixaId: 1, operador: 'op1', status: 'CONCLUIDA', dataHora: '2026-12-02T10:00:00', subtotal: 50,
+  id: 1, numero: 1, caixaId: 1, operador: 'op1', clienteId: null, clienteNome: null, status: 'CONCLUIDA', dataHora: '2026-12-02T10:00:00', subtotal: 50,
   descontoItens: 0, descontoVenda: 0, total: 50, troco: 0, valorDevolvido: 0,
   itens: [item(1, 3, 1), item(2, 1.5, 0, 'KG')],
   pagamentos: [{ forma: 'PIX', valor: 20, valorRecebido: 20 }, { forma: 'DINHEIRO', valor: 25, valorRecebido: 30 }, { forma: 'PIX', valor: 5, valorRecebido: 5 }],

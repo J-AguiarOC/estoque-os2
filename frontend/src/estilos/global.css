@@ -1041,6 +1041,13 @@ a.botao.secundario:hover {
   font-weight: 400;
 }
 
+.cliente-venda {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
 .cliente-escolhido {
   margin: 4px 0 0;
   display: flex;

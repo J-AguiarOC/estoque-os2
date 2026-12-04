@@ -15,6 +15,7 @@ export function VendaConcluida({ venda, imprimindo, aoImprimir, aoFechar }: Prop
     <section className="venda-concluida" role="status">
       <div>
         <h2>Venda nº {venda.numero} concluída</h2>
+        {venda.clienteNome && <p>Cliente: {venda.clienteNome}</p>}
         <p>
           Total {formatarDinheiro(paraCentavos(venda.total))}
           {troco > 0 && (

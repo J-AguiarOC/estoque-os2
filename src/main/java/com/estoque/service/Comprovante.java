@@ -30,6 +30,9 @@ public final class Comprovante {
                 .separador()
                 .linha("Venda nº " + v.numero(), v.dataHora().format(DATA_HORA))
                 .texto("Operador: " + v.operador());
+        if (v.clienteNome() != null) {
+            c.texto("Cliente: " + v.clienteNome());
+        }
         if (v.status() == StatusVenda.CANCELADA) {
             c.aviso("VENDA CANCELADA");
         }

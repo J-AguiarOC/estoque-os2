@@ -20,7 +20,7 @@ export function lerRascunho(login: string): Carrinho {
 
 export function salvarRascunho(login: string, c: Carrinho): void {
   try {
-    if (c.itens.length === 0 && !c.removido) sessionStorage.removeItem(chave(login));
+    if (c.itens.length === 0 && !c.removido && !c.cliente) sessionStorage.removeItem(chave(login));
     else sessionStorage.setItem(chave(login), JSON.stringify(c));
   } catch {
     // sem storage: o carrinho vale até o F5

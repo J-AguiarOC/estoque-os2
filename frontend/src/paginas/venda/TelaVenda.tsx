@@ -13,6 +13,7 @@ import { useTeclas } from '../../hooks/useTeclas';
 import { formatarDataHora } from '../../util/formato';
 import { lerQuantidade, unidadeInteira } from '../../util/quantidade';
 import { carrinhoReducer, resumir } from './carrinho';
+import { ClienteVenda, EscolherClienteVenda } from './ClienteVenda';
 import { lerEntrada } from './entradaCodigo';
 import { FaltaEstoque } from './FaltaEstoque';
 import { ListaItens } from './ListaItens';
@@ -54,6 +55,7 @@ export function TelaVenda() {
   const enviandoRef = useRef(false);
   const [ultima, setUltima] = useState<VendaResponse | null>(null);
   const [imprimindo, setImprimindo] = useState(false);
+  const [escolhendoCliente, setEscolhendoCliente] = useState(false);
 
   const campoCodigo = useRef<HTMLInputElement>(null);
   /** leituras em fila: o leitor pode mandar o próximo código antes de a busca anterior voltar */
@@ -216,7 +218,7 @@ export function TelaVenda() {
   // ---------- atalhos ----------
 
   useTeclas((e) => {
-    if (!caixa) return;
+    if (!caixa || escolhendoCliente) return; // o diálogo do cliente cuida das próprias teclas
     const noCodigo = document.activeElement === campoCodigo.current;
     const emOutroCampo = !noCodigo && document.activeElement instanceof HTMLInputElement;
 
@@ -232,6 +234,10 @@ export function TelaVenda() {
       case 'F8':
         e.preventDefault();
         if (!pagando && carrinho.itens.length > 0) document.getElementById('desconto-venda')?.focus();
+        break;
+      case 'F9':
+        e.preventDefault();
+        if (!pagando) setEscolhendoCliente(true);
         break;
       case 'F4':
         e.preventDefault();
@@ -350,6 +356,29 @@ export function TelaVenda() {
         {aviso && <p className="mensagem aviso">{aviso}</p>}
         {!pagando && <MensagemErro erro={erro} />}
 
+        <ClienteVenda
+          cliente={carrinho.cliente}
+          aoAbrir={() => setEscolhendoCliente(true)}
+          aoRemover={() => {
+            despachar({ tipo: 'cliente', cliente: null });
+            focarCodigo();
+          }}
+        />
+        {escolhendoCliente && (
+          <EscolherClienteVenda
+            podeCadastrar={pode(usuario.perfil, 'cadastrarCliente')}
+            aoEscolher={(c) => {
+              despachar({ tipo: 'cliente', cliente: c });
+              setEscolhendoCliente(false);
+              focarCodigo();
+            }}
+            aoFechar={() => {
+              setEscolhendoCliente(false);
+              focarCodigo();
+            }}
+          />
+        )}
+
         <ListaItens
           carrinho={carrinho}
           resumo={resumo}
@@ -372,6 +401,7 @@ export function TelaVenda() {
         <span><kbd>F2</kbd> buscar</span>
         <span><kbd>F3</kbd> quantidade</span>
         <span><kbd>F8</kbd> desconto</span>
+        <span><kbd>F9</kbd> cliente</span>
         <span><kbd>F4</kbd> pagamento / finalizar</span>
         <span><kbd>↑</kbd><kbd>↓</kbd> item</span>
         <span><kbd>Esc</kbd> cancelar item</span>

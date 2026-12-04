@@ -15,6 +15,7 @@ import com.estoque.exception.ConflictException;
 import com.estoque.exception.NotFoundException;
 import com.estoque.model.AcaoAuditada;
 import com.estoque.model.Caixa;
+import com.estoque.model.Cliente;
 import com.estoque.model.FormaPagamento;
 import com.estoque.model.ItemVenda;
 import com.estoque.model.OrigemMovimentacao;
@@ -24,6 +25,7 @@ import com.estoque.model.TipoMovimentacao;
 import com.estoque.model.Usuario;
 import com.estoque.model.Venda;
 import com.estoque.repository.CaixaRepository;
+import com.estoque.repository.ClienteRepository;
 import com.estoque.repository.NumeracaoRepository;
 import com.estoque.repository.ProdutoRepository;
 import com.estoque.repository.UsuarioRepository;
@@ -70,10 +72,11 @@ public class VendaService {
     private final EstoqueService estoque;
     private final AuditoriaService auditoria;
     private final LimiteDesconto limites;
+    private final ClienteRepository clientes;
 
     public VendaService(VendaRepository vendas, CaixaRepository caixas, ProdutoRepository produtos,
                         UsuarioRepository usuarios, NumeracaoRepository numeracao, EstoqueService estoque,
-                        AuditoriaService auditoria, LimiteDesconto limites) {
+                        AuditoriaService auditoria, LimiteDesconto limites, ClienteRepository clientes) {
         this.vendas = vendas;
         this.caixas = caixas;
         this.produtos = produtos;
@@ -82,6 +85,7 @@ public class VendaService {
         this.estoque = estoque;
         this.auditoria = auditoria;
         this.limites = limites;
+        this.clientes = clientes;
     }
 
     /**
@@ -90,7 +94,8 @@ public class VendaService {
      *    chega aqui em fila e cai no passo 1 na segunda vez);
      * 3) trava os produtos em ordem de id ANTES de lê-los, confere estoque de todos e lista o que falta;
      * 4) preço manual só do ADMIN; desconto acima do limite do perfil só do ADMIN;
-     * 5) valores e pagamentos (no domínio, {@link Venda}); 6) número sequencial; 7) grava e baixa o estoque.
+     * 5) valores e pagamentos (no domínio, {@link Venda}) e o cliente, se informado (ativo; só lido, sem
+     *    trava); 6) número sequencial; 7) grava e baixa o estoque.
      * Qualquer exceção desfaz tudo, inclusive o número.
      */
     @Transactional
@@ -121,6 +126,10 @@ public class VendaService {
                 .map(p -> new Venda.NovoPagamento(p.forma(), p.valor())).toList();
 
         Venda venda = Venda.registrar(caixa, operador, itens, req.desconto(), pagamentos, chave, hash);
+        Cliente cliente = clienteDaVenda(req.clienteId());
+        if (cliente != null) {
+            venda.identificarCliente(cliente.getId(), cliente.getNome());
+        }
         Optional<BigDecimal> limite = limites.de(operador.getPerfil());
         if (limite.isPresent() && venda.descontoExcede(limite.get())) {
             throw new BusinessException("Desconto de %s%% acima do limite de %s%% do perfil %s: só o ADMIN autoriza"
@@ -139,6 +148,19 @@ public class VendaService {
         return new Resultado(VendaResponse.from(venda), true);
     }
 
+    /** Opcional; inexistente 404, inativo 422. */
+    private Cliente clienteDaVenda(Long clienteId) {
+        if (clienteId == null) {
+            return null;
+        }
+        Cliente c = clientes.findById(clienteId)
+                .orElseThrow(() -> new NotFoundException("Cliente %d não encontrado".formatted(clienteId)));
+        if (!c.isAtivo()) {
+            throw new BusinessException("Cliente %s está inativo".formatted(c.getNome()));
+        }
+        return c;
+    }
+
     /** O dono da venda, o ADMIN e o VENDAS consultam; o CAIXA vê só as próprias (as alheias dão 404). */
     @Transactional(readOnly = true)
     public VendaResponse buscar(Long id) {
@@ -151,7 +173,7 @@ public class VendaService {
 
     /** Filtros do histórico de vendas; todos opcionais. {@code de} e {@code ate} são dias inteiros. */
     public record Filtro(LocalDate de, LocalDate ate, StatusVenda status, Long numero, Long caixaId,
-                         String operador) {
+                         String operador, Long clienteId) {
     }
 
     private static final LocalDateTime SEM_INICIO = LocalDateTime.of(1970, 1, 1, 0, 0);
@@ -170,7 +192,7 @@ public class VendaService {
         String operador = veTodas ? vazioParaNulo(f.operador()) : UsuarioLogado.login();
         LocalDateTime inicio = f.de() == null ? SEM_INICIO : f.de().atStartOfDay();
         LocalDateTime fim = f.ate() == null ? SEM_FIM : f.ate().plusDays(1).atStartOfDay();
-        return vendas.buscar(inicio, fim, f.status(), f.numero(), f.caixaId(), operador, pageable)
+        return vendas.buscar(inicio, fim, f.status(), f.numero(), f.caixaId(), operador, f.clienteId(), pageable)
                 .map(VendaResumo::from);
     }
 
@@ -281,7 +303,10 @@ public class VendaService {
         }
     }
 
-    /** SHA-256 do pedido normalizado (2.50 e 2.5 dão o mesmo hash; desconto ausente = 0). */
+    /**
+     * SHA-256 do pedido normalizado (2.50 e 2.5 dão o mesmo hash; desconto ausente = 0). O cliente só entra
+     * quando informado: o hash das vendas sem cliente é o mesmo de antes dele existir.
+     */
     static String hash(VendaRequest req) {
         StringBuilder sb = new StringBuilder();
         for (VendaRequest.Item i : req.itens()) {
@@ -292,6 +317,9 @@ public class VendaService {
         sb.append("D|").append(numeroOuZero(req.desconto())).append(';');
         for (VendaRequest.Pagamento p : req.pagamentos()) {
             sb.append("P|").append(p.forma()).append('|').append(numero(p.valor())).append(';');
+        }
+        if (req.clienteId() != null) {
+            sb.append("C|").append(req.clienteId()).append(';');
         }
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(sb.toString().getBytes(StandardCharsets.UTF_8));
