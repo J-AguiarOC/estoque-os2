@@ -7,9 +7,13 @@ import {
   acaoAposFalhaNoF5,
   apagarCredenciais,
   apagarSessao,
+  fimDoTurno,
+  HORAS_MAXIMAS_SESSAO,
   lerSessao,
   manterSoDoLogin,
+  registrarUso,
   salvarSessao,
+  type SessaoSalva,
 } from './sessao';
 
 interface Auth {
@@ -26,6 +30,8 @@ const AuthContext = createContext<Auth | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Me | null>(null);
+  // horários da sessão em uso (criação e último uso), para o F5 não renovar o prazo
+  const [prazo, setPrazo] = useState<SessaoSalva | null>(null);
   const [verificando, setVerificando] = useState(() => lerSessao() !== null);
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -41,7 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const me = await buscarMe(credenciais);
     manterSoDoLogin(me.login); // a venda em andamento de outro operador não fica na aba
     definirCredenciais(credenciais);
-    salvarSessao(credenciais);
+    const agora = Date.now();
+    salvarSessao(credenciais, agora);
+    setPrazo({ credenciais, criadaEm: agora, ultimoUso: agora });
     setAviso(null);
     setUsuario(me);
   }, []);
@@ -52,13 +60,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Depois de um F5: confere de novo a senha salva na aba.
   useEffect(() => {
-    const salvas = lerSessao();
+    const salvas = lerSessao(); // vencida, nem confere: volta para o login
     if (!salvas) return;
     let vigente = true;
-    buscarMe(salvas)
+    buscarMe(salvas.credenciais)
       .then((me) => {
         if (!vigente) return;
-        definirCredenciais(salvas);
+        definirCredenciais(salvas.credenciais);
+        setPrazo(salvas);
         setUsuario(me);
       })
       .catch((erro: unknown) => {
@@ -80,11 +89,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!usuario) return;
-    return monitorarInatividade(window, MINUTOS_INATIVIDADE * 60_000, () =>
-      sair(`Sessão encerrada depois de ${MINUTOS_INATIVIDADE} minutos sem uso.`),
+    if (!usuario || !prazo) return;
+    return monitorarInatividade(
+      window,
+      MINUTOS_INATIVIDADE * 60_000,
+      (motivo) =>
+        sair(
+          motivo === 'limite'
+            ? `Sessão encerrada depois de ${HORAS_MAXIMAS_SESSAO} horas. Entre novamente.`
+            : `Sessão encerrada depois de ${MINUTOS_INATIVIDADE} minutos sem uso.`,
+        ),
+      { inicio: prazo.ultimoUso, expiraEm: fimDoTurno(prazo), aoUsar: registrarUso },
     );
-  }, [usuario, sair]);
+  }, [usuario, prazo, sair]);
 
   const valor = useMemo(
     () => ({ usuario, verificando, aviso, entrar, sair }),
