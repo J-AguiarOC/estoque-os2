@@ -80,6 +80,7 @@ public class OrdemServicoService {
     @Transactional
     public OrdemServicoResponse atualizar(Long id, OrdemServicoRequest req) {
         travar(id);
+        travarProdutos(req.itens()); // antes do detalhe: os produtos entram no contexto travados e atualizados
         OrdemServico os = obterDetalhe(id);
         Map<Long, BigDecimal> precosAnteriores = os.getItens().stream()
                 .collect(Collectors.toMap(i -> i.getProduto().getId(), ItemOrdemServico::getPrecoUnitario));
@@ -212,6 +213,19 @@ public class OrdemServicoService {
         }
     }
 
+    /**
+     * Trava os produtos pedidos em ordem de id (pendência da etapa 7): a troca de unidade do produto, que
+     * também trava a linha, não cruza com uma OS que está ganhando o item. Na mesma transação, travar de
+     * novo não espera.
+     */
+    private List<Produto> travarProdutos(List<ItemOrdemServicoRequest> reqs) {
+        if (reqs == null || reqs.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> ids = reqs.stream().map(ItemOrdemServicoRequest::produtoId).collect(Collectors.toSet());
+        return produtos.findAllByIdForUpdate(ids);
+    }
+
     /** Trava a linha da OS (404 se não existe); os itens são lidos depois, por {@link #obterDetalhe}. */
     private void travar(Long id) {
         ordens.findByIdForUpdate(id).orElseThrow(() -> new NotFoundException("OS %d não encontrada".formatted(id)));
@@ -230,8 +244,7 @@ public class OrdemServicoService {
         if (reqs == null || reqs.isEmpty()) {
             return List.of();
         }
-        Set<Long> ids = reqs.stream().map(ItemOrdemServicoRequest::produtoId).collect(Collectors.toSet());
-        Map<Long, Produto> porId = produtos.findAllById(ids).stream()
+        Map<Long, Produto> porId = travarProdutos(reqs).stream()
                 .collect(Collectors.toMap(Produto::getId, Function.identity()));
 
         List<NovoItem> itens = new ArrayList<>(reqs.size());

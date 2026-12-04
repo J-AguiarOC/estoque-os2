@@ -1,5 +1,6 @@
 package com.estoque;
 
+import com.estoque.config.FusoHorario;
 import com.estoque.config.PerfilObrigatorio;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -13,7 +14,7 @@ public class EstoqueOsApplication {
 
     public static void main(String[] args) {
         SpringApplication app = new SpringApplication(EstoqueOsApplication.class);
-        app.addListeners(new PerfilObrigatorio());
+        app.addListeners(new PerfilObrigatorio(), new FusoHorario());
         app.run(args);
     }
 }

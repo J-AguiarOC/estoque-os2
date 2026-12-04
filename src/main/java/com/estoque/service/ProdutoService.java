@@ -53,7 +53,10 @@ public class ProdutoService {
 
     @Transactional
     public ProdutoResponse atualizar(Long id, ProdutoRequest req) {
-        Produto p = obter(id);
+        // trava antes de conferir se o produto já foi vendido ou usado em OS (troca de unidade): venda e OS
+        // travam o produto ao ganhar o item, então quem chega depois enxerga o que o outro gravou
+        Produto p = produtos.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Produto %d não encontrado".formatted(id)));
         String sku = Produto.normalizarSku(req.sku());
         if (produtos.existsBySkuAndIdNot(sku, id)) {
             throw new ConflictException("Já existe um produto com o SKU " + sku);
