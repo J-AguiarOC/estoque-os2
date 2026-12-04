@@ -23,4 +23,9 @@ describe('formDeCliente', () => {
     const f = formDeCliente({ id: 1, nome: 'Maria', documento: '52998224725', telefone: null, email: null, ativo: true, dataCadastro: '' });
     expect(f).toEqual({ nome: 'Maria', documento: '529.982.247-25', telefone: '', email: '' });
   });
+  it('documento mascarado volta como veio: a API mantém o cadastrado', () => {
+    const f = formDeCliente({ id: 1, nome: 'Maria', documento: '***982247**', telefone: null, email: null, ativo: true, dataCadastro: '' });
+    expect(f.documento).toBe('***.982.247-**');
+    expect(validarCliente(f).req?.documento).toBe('***.982.247-**');
+  });
 });

@@ -42,6 +42,29 @@ public final class Documento {
         throw new CampoInvalidoException(CAMPO, "Informe um CPF (11 dígitos) ou um CNPJ (14 caracteres)");
     }
 
+    /**
+     * Documento para quem não pode vê-lo inteiro (LGPD, auditoria #41), sem pontuação como o original:
+     * CPF mostra só os 6 dígitos do meio ({@code ***982247**}), CNPJ só a raiz sem o primeiro par
+     * ({@code **222333******}). A tela formata igual ao documento inteiro.
+     */
+    public static String mascarar(String documento) {
+        if (documento == null) {
+            return null;
+        }
+        if (documento.length() == 11) {
+            return "***" + documento.substring(3, 9) + "**";
+        }
+        if (documento.length() == 14) {
+            return "**" + documento.substring(2, 8) + "******";
+        }
+        return "*".repeat(documento.length());
+    }
+
+    /** O texto é uma máscara devolvida pela API (o formulário reenvia o que recebeu). */
+    public static boolean mascarado(String texto) {
+        return texto != null && texto.indexOf('*') >= 0;
+    }
+
     /** Tira pontos, traços, barras e espaços; letras em maiúsculas. Serve também para a busca. */
     public static String semPontuacao(String texto) {
         return texto.replaceAll("[\\s./-]", "").toUpperCase(Locale.ROOT);

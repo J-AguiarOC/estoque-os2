@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { erroDocumento, formatarDocumento, semPontuacao } from './documento';
+import { documentoMascarado, erroDocumento, formatarDocumento, semPontuacao } from './documento';
 
 describe('erroDocumento (mesmas regras do Documento.java)', () => {
   it('aceita CPF e CNPJ válidos, com ou sem pontuação, e vazio', () => {
@@ -32,5 +32,11 @@ describe('formatação', () => {
 
   it('semPontuacao serve para comparar o que foi digitado', () => {
     expect(semPontuacao(' 12.abc.345/01de-35 ')).toBe('12ABC34501DE35');
+  });
+  it('formata a máscara da API como o documento inteiro (LGPD, só o ADMIN vê tudo)', () => {
+    expect(formatarDocumento('***982247**')).toBe('***.982.247-**');
+    expect(formatarDocumento('**222333******')).toBe('**.222.333/****-**');
+    expect(documentoMascarado('***.982.247-**')).toBe(true);
+    expect(documentoMascarado('529.982.247-25')).toBe(false);
   });
 });

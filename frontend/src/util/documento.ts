@@ -46,11 +46,19 @@ export function erroDocumento(texto: string): string | null {
   return 'Informe um CPF (11 dígitos) ou um CNPJ (14 caracteres)';
 }
 
-/** "52998224725" → "529.982.247-25"; "12ABC34501DE35" → "12.ABC.345/01DE-35"; outros, como vieram. */
+/** A API manda o documento mascarado (com *) a quem não é ADMIN (LGPD, Documento.mascarar). */
+export function documentoMascarado(texto: string): boolean {
+  return texto.includes('*');
+}
+
+/**
+ * "52998224725" → "529.982.247-25"; "12ABC34501DE35" → "12.ABC.345/01DE-35"; a máscara também
+ * ("***982247**" → "***.982.247-**"); outros, como vieram.
+ */
 export function formatarDocumento(documento: string | null): string {
   if (!documento) return '';
-  if (/^\d{11}$/.test(documento)) return documento.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
-  if (/^[0-9A-Z]{14}$/.test(documento)) {
+  if (/^[\d*]{11}$/.test(documento)) return documento.replace(/^(.{3})(.{3})(.{3})(.{2})$/, '$1.$2.$3-$4');
+  if (/^[0-9A-Z*]{14}$/.test(documento)) {
     return documento.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
   }
   return documento;

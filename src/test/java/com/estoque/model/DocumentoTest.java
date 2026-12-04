@@ -61,4 +61,13 @@ class DocumentoTest {
         assertThat(c.getTelefone()).isNull();
         assertThat(c.getEmail()).isEqualTo("maria@exemplo.com");
     }
+
+    @Test
+    void mascaraMostraSoOMeioDoCpfEARaizDoCnpj() {
+        assertThat(Documento.mascarar("52998224725")).isEqualTo("***982247**");
+        assertThat(Documento.mascarar("11222333000181")).isEqualTo("**222333******");
+        assertThat(Documento.mascarar(null)).isNull();
+        assertThat(Documento.mascarado("***982247**")).isTrue();
+        assertThat(Documento.mascarado("52998224725")).isFalse();
+    }
 }

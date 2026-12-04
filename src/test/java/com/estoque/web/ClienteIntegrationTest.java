@@ -9,6 +9,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -37,12 +38,12 @@ class ClienteIntegrationTest extends IntegrationTestBase {
 
     @Test
     @WithMockUser(roles = "CAIXA")
-    void caixaCadastraClienteComDocumentoNormalizado() throws Exception {
+    void caixaCadastraClienteEVeODocumentoMascarado() throws Exception {
         criar(MARIA)
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", containsString("/api/clientes/")))
                 .andExpect(jsonPath("$.nome").value("Maria Souza"))
-                .andExpect(jsonPath("$.documento").value("52998224725"))
+                .andExpect(jsonPath("$.documento").value("***982247**")) // LGPD (#41): só o ADMIN vê inteiro
                 .andExpect(jsonPath("$.email").value("maria@exemplo.com"))
                 .andExpect(jsonPath("$.ativo").value(true));
     }
@@ -82,14 +83,15 @@ class ClienteIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    @WithMockUser(roles = "CAIXA")
-    void buscaPorParteDoNomeOuComecoDoDocumento() throws Exception {
+    @WithMockUser(roles = "ADMIN")
+    void adminBuscaPorParteDoNomeOuComecoDoDocumentoEVeTudo() throws Exception {
         criarMaria();
         criar("{\"nome\":\"João Lima\",\"documento\":\"11.222.333/0001-81\"}").andExpect(status().isCreated());
 
         mvc.perform(get("/api/clientes").param("q", "souz"))
                 .andExpect(jsonPath("$.content.length()").value(1))
-                .andExpect(jsonPath("$.content[0].nome").value("Maria Souza"));
+                .andExpect(jsonPath("$.content[0].nome").value("Maria Souza"))
+                .andExpect(jsonPath("$.content[0].documento").value("52998224725"));
         mvc.perform(get("/api/clientes").param("q", "11.222"))
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].nome").value("João Lima"));
@@ -97,6 +99,60 @@ class ClienteIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.content[0].nome").value("João Lima")) // ordem por nome
                 .andExpect(jsonPath("$.page.totalElements").value(2));
         mvc.perform(get("/api/clientes").param("sort", "email")).andExpect(status().isBadRequest());
+    }
+
+    // ---------- LGPD no balcão (#41) ----------
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void balcaoNaoListaABaseInteiraNemEnumeraPorComecoDeDocumento() throws Exception {
+        criarMaria();
+        criar("{\"nome\":\"João Lima\",\"documento\":\"11.222.333/0001-81\"}").andExpect(status().isCreated());
+
+        for (String perfil : new String[] {"CAIXA", "VENDAS"}) {
+            var balcao = user("balcao").roles(perfil);
+            mvc.perform(get("/api/clientes").with(balcao))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.erros.q").exists());
+            mvc.perform(get("/api/clientes").param("q", "ma").with(balcao)).andExpect(status().isBadRequest());
+            mvc.perform(get("/api/clientes").param("q", "souz").with(balcao))
+                    .andExpect(jsonPath("$.content[0].documento").value("***982247**"))
+                    .andExpect(jsonPath("$.content[0].telefone").value("(11) 98765-4321"));
+            // começo do documento não acha; o documento inteiro acha
+            mvc.perform(get("/api/clientes").param("q", "11.222").with(balcao))
+                    .andExpect(jsonPath("$.content.length()").value(0));
+            mvc.perform(get("/api/clientes").param("q", "11.222.333/0001-81").with(balcao))
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andExpect(jsonPath("$.content[0].documento").value("**222333******"));
+            mvc.perform(get("/api/clientes").param("q", "lima").param("size", "500").with(balcao))
+                    .andExpect(jsonPath("$.page.size").value(50));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void vendasAlteraOClienteMasNaoTrocaNemApagaODocumento() throws Exception {
+        long id = criarMaria();
+        var vendas = user("vendas").roles("VENDAS");
+        // o formulário devolve a máscara (ou nada): o documento fica como estava
+        for (String doc : new String[] {"\"***982247**\"", "\"\"", "null"}) {
+            mvc.perform(put("/api/clientes/{id}", id).with(vendas).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nome\":\"Maria S.\",\"documento\":" + doc + "}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.documento").value("***982247**"));
+        }
+        mvc.perform(put("/api/clientes/{id}", id).with(vendas).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Maria S.\",\"documento\":\"11.222.333/0001-81\"}"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/api/clientes/{id}", id)).andExpect(jsonPath("$.documento").value("52998224725"));
+
+        // cliente sem documento: o balcão pode informar o primeiro
+        long semDoc = json.readTree(criar("{\"nome\":\"Sem Doc\"}").andReturn().getResponse().getContentAsString())
+                .get("id").asLong();
+        mvc.perform(put("/api/clientes/{id}", semDoc).with(vendas).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Sem Doc\",\"documento\":\"11.222.333/0001-81\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.documento").value("**222333******"));
     }
 
     @Test

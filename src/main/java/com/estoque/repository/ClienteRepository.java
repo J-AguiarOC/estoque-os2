@@ -14,15 +14,16 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
     boolean existsByDocumentoAndIdNot(String documento, Long id);
 
     /**
-     * Parte do nome, ou o começo do documento (sem pontuação); {@code doc} vazio não filtra por documento.
-     * Inativos só se pedidos.
+     * Parte do nome, ou o documento (sem pontuação): o começo dele se {@code docExato} for falso, só o
+     * documento inteiro se verdadeiro. {@code doc} vazio não filtra por documento. Inativos só se pedidos.
      */
     @Query("""
             select c from Cliente c
             where (c.ativo = true or :incluirInativos = true)
               and (lower(c.nome) like lower(concat('%', :q, '%'))
-                   or (:doc <> '' and c.documento like concat(:doc, '%')))
+                   or (:doc <> '' and :docExato = false and c.documento like concat(:doc, '%'))
+                   or (:doc <> '' and :docExato = true and c.documento = :doc))
             """)
-    Page<Cliente> buscar(@Param("q") String q, @Param("doc") String documento,
+    Page<Cliente> buscar(@Param("q") String q, @Param("doc") String documento, @Param("docExato") boolean docExato,
                          @Param("incluirInativos") boolean incluirInativos, Pageable pageable);
 }

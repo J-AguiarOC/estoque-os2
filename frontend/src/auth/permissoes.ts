@@ -40,6 +40,7 @@ export type Acao =
   | 'cadastrarCliente'
   | 'alterarCliente'
   | 'inativarCliente'
+  | 'listarTodosClientes'
   | 'editarOs'
   | 'finalizarOs'
   | 'verAuditoria';
@@ -56,6 +57,7 @@ const ACOES: Record<Acao, readonly Perfil[]> = {
   cadastrarCliente: ['ADMIN', 'VENDAS', 'CAIXA'],
   alterarCliente: ['ADMIN', 'VENDAS'],
   inativarCliente: ['ADMIN'], // e reativar
+  listarTodosClientes: ['ADMIN'], // e ver o CPF/CNPJ inteiro; os demais buscam com termo (LGPD, ClienteService)
   editarOs: ['ADMIN', 'VENDAS'], // abrir, editar, iniciar, aguardar peças e cancelar; o preço da peça é 'alterarPreco'
   finalizarOs: ['ADMIN', 'ESTOQUE', 'VENDAS'], // baixa as peças do estoque
   verAuditoria: ['ADMIN'],

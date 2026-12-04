@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { listarClientes } from '../../api/clientes';
+import { BUSCA_MINIMA_CLIENTE, listarClientes } from '../../api/clientes';
 import { atualizarOrdem, criarOrdem } from '../../api/ordens';
 import { buscarProdutos } from '../../api/produtos';
 import type { Cliente, OrdemServico, Produto } from '../../api/tipos';
@@ -212,7 +212,7 @@ function EscolherCliente({ form, erro, aoMudarTexto, aoEscolher }: ClienteProps)
   const termo = useAtraso(busca.trim());
   const [cadastrando, setCadastrando] = useState(false);
   const consulta = useConsulta(
-    () => (termo.length >= 2 ? listarClientes(termo, false, 0, 6) : Promise.resolve(null)),
+    () => (termo.length >= BUSCA_MINIMA_CLIENTE ? listarClientes(termo, false, 0, 6) : Promise.resolve(null)),
     termo,
   );
 
@@ -252,7 +252,7 @@ function EscolherCliente({ form, erro, aoMudarTexto, aoEscolher }: ClienteProps)
         </label>
         <Campo rotulo="ou nome do cliente (avulso)" value={form.cliente} onChange={aoMudarTexto} erro={erro} maxLength={150} />
       </div>
-      {termo.length >= 2 && consulta.dados && (
+      {termo.length >= BUSCA_MINIMA_CLIENTE && consulta.dados && (
         <ul className="lista-escolha" aria-label="Clientes encontrados">
           {encontrados.map((c) => (
             <li key={c.id}>

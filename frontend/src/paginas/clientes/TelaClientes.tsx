@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { inativarCliente, listarClientes, reativarCliente } from '../../api/clientes';
+import { BUSCA_MINIMA_CLIENTE, inativarCliente, listarClientes, reativarCliente } from '../../api/clientes';
 import type { Cliente } from '../../api/tipos';
 import { useUsuario } from '../../auth/AuthContext';
 import { pode } from '../../auth/permissoes';
@@ -17,6 +17,8 @@ export function TelaClientes() {
   const podeCadastrar = pode(usuario.perfil, 'cadastrarCliente');
   const podeAlterar = pode(usuario.perfil, 'alterarCliente');
   const podeInativar = pode(usuario.perfil, 'inativarCliente');
+  // LGPD: fora o ADMIN, a API só lista com um termo de busca (ClienteService.listar)
+  const listaSemBusca = pode(usuario.perfil, 'listarTodosClientes');
 
   const [texto, setTexto] = useState('');
   const busca = useAtraso(texto.trim());
@@ -26,7 +28,11 @@ export function TelaClientes() {
   const [aviso, setAviso] = useState<string | null>(null);
   const acao = useEnvio();
 
-  const consulta = useConsulta(() => listarClientes(busca, inativos, pagina), `${busca}|${inativos}|${pagina}`);
+  const buscaCurta = !listaSemBusca && busca.length < BUSCA_MINIMA_CLIENTE;
+  const consulta = useConsulta(
+    () => (buscaCurta ? Promise.resolve(null) : listarClientes(busca, inativos, pagina)),
+    `${busca}|${inativos}|${pagina}`,
+  );
 
   async function alternarAtivo(c: Cliente) {
     setAviso(null);
@@ -83,6 +89,9 @@ export function TelaClientes() {
         </p>
       )}
       <MensagemErro erro={acao.erro ?? consulta.erro} />
+      {buscaCurta && (
+        <p className="suave">Digite ao menos {BUSCA_MINIMA_CLIENTE} letras do nome ou o CPF/CNPJ completo.</p>
+      )}
 
       {consulta.dados && consulta.dados.content.length === 0 && (
         <p className="vazio">{busca ? `Nenhum cliente para “${busca}”.` : 'Nenhum cliente cadastrado.'}</p>
