@@ -19,11 +19,13 @@ public record MovimentacaoResponse(
         Long ordemServicoId,
         Long vendaId,
         String observacao,
+        String usuario,
         LocalDateTime dataMovimentacao) {
 
     public static MovimentacaoResponse from(MovimentacaoEstoque m) {
         return new MovimentacaoResponse(m.getId(), m.getProduto().getId(), m.getTipo(), m.getOrigem(),
                 m.getQuantidade(), m.getPrecoUnitario(), m.getValorTotal(), m.getSaldoApos(),
-                m.getOrdemServicoId(), m.getVendaId(), m.getObservacao(), m.getDataMovimentacao());
+                m.getOrdemServicoId(), m.getVendaId(), m.getObservacao(), m.getUsuarioLogin(),
+                m.getDataMovimentacao());
     }
 }

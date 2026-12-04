@@ -18,6 +18,12 @@ public final class UsuarioLogado {
         return auth.getName();
     }
 
+    /** Login de quem fez a requisição, ou nulo fora de uma requisição autenticada (rotina interna). */
+    public static String loginOuNulo() {
+        Authentication auth = autenticacao();
+        return auth == null ? null : auth.getName();
+    }
+
     public static boolean possui(Perfil perfil) {
         Authentication auth = autenticacao();
         String role = "ROLE_" + perfil.name();

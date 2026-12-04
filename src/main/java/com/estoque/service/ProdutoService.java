@@ -13,6 +13,7 @@ import com.estoque.repository.ProdutoRepository;
 import com.estoque.repository.VendaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import com.estoque.util.Like;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -104,7 +105,8 @@ public class ProdutoService {
 
     @Transactional(readOnly = true)
     public Page<ProdutoResponse> listar(String q, boolean incluirInativos, Pageable pageable) {
-        return produtos.buscar(q == null ? "" : q.trim(), incluirInativos, pageable).map(ProdutoResponse::from);
+        String texto = q == null ? "" : q.trim();
+        return produtos.buscar(Like.literal(texto), texto, incluirInativos, pageable).map(ProdutoResponse::from);
     }
 
     /** Volta a vender um produto inativado. Sem efeito se já estiver ativo. */

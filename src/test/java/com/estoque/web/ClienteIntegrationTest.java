@@ -101,6 +101,16 @@ class ClienteIntegrationTest extends IntegrationTestBase {
         mvc.perform(get("/api/clientes").param("sort", "email")).andExpect(status().isBadRequest());
     }
 
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void buscaDeClienteTrataCuringasComoTexto() throws Exception {
+        criar("{\"nome\":\"Ana Silva\"}").andExpect(status().isCreated());
+        criar("{\"nome\":\"Ana_Silva\"}").andExpect(status().isCreated());
+        mvc.perform(get("/api/clientes").param("q", "a_s"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].nome").value("Ana_Silva"));
+    }
+
     // ---------- LGPD no balcão (#41) ----------
 
     @Test

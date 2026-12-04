@@ -83,6 +83,20 @@ class ApiIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.page.totalElements").value(1));
     }
 
+    /** AUDITORIA #22: % e _ digitados são texto, não curinga do LIKE. */
+    @Test
+    void buscaDeProdutoTrataCuringasComoTexto() throws Exception {
+        produtoService.criar(new com.estoque.dto.ProdutoRequest("ABR-1", "Abraçadeira 10%", null,
+                new java.math.BigDecimal("1"), new java.math.BigDecimal("2"), null, null));
+        produtoService.criar(new com.estoque.dto.ProdutoRequest("ARR-1", "Arruela 100", null,
+                new java.math.BigDecimal("1"), new java.math.BigDecimal("2"), null, null));
+
+        mvc.perform(get("/api/produtos").param("q", "10%"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].sku").value("ABR-1"));
+        mvc.perform(get("/api/produtos").param("q", "_")).andExpect(jsonPath("$.content.length()").value(0));
+    }
+
     @Test
     void inativoSaiDaListaSoVoltaComOFiltroEPodeSerReativado() throws Exception {
         Long id = produto("INA-1", "1", "2", 0);
@@ -146,9 +160,10 @@ class ApiIntegrationTest extends IntegrationTestBase {
         saida(p1, 10, null); // 1000
         saida(p2, 10, null); //  500
         saida(p3, 10, null); //  100   total 1600
-        String hoje = LocalDate.now().toString();
-
-        mvc.perform(get("/api/relatorios/curva-abc").param("inicio", hoje).param("fim", hoje))
+        // de ontem a amanhã: não falha se a meia-noite passar entre a gravação e a consulta (AUDITORIA #34)
+        LocalDate hoje = LocalDate.now();
+        mvc.perform(get("/api/relatorios/curva-abc").param("inicio", hoje.minusDays(1).toString())
+                        .param("fim", hoje.plusDays(1).toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1600.0))
                 .andExpect(jsonPath("$.itens[0].sku").value("P1"))
@@ -158,7 +173,8 @@ class ApiIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.itens[1].percentualAcumulado").value(93.75))
                 .andExpect(jsonPath("$.itens[2].classe").value("B")); // começa em 93,75% (< 95%)
 
-        mvc.perform(get("/api/relatorios/curva-abc/csv").param("inicio", hoje).param("fim", hoje))
+        mvc.perform(get("/api/relatorios/curva-abc/csv").param("inicio", hoje.minusDays(1).toString())
+                        .param("fim", hoje.plusDays(1).toString()))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", startsWith("text/csv")))
                 .andExpect(header().string("Content-Disposition", containsString("curva-abc.csv")))

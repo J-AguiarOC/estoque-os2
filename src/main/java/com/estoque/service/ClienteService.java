@@ -11,6 +11,7 @@ import com.estoque.model.Documento;
 import com.estoque.model.Perfil;
 import com.estoque.repository.ClienteRepository;
 import com.estoque.security.UsuarioLogado;
+import com.estoque.util.Like;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -81,7 +82,7 @@ public class ClienteService {
                 pageable = PageRequest.of(pageable.getPageNumber(), PAGINA_MAXIMA, pageable.getSort());
             }
         }
-        return clientes.buscar(texto, doc, !admin, incluirInativos, pageable)
+        return clientes.buscar(Like.literal(texto), doc, !admin, incluirInativos, pageable)
                 .map(c -> ClienteResponse.from(c, admin));
     }
 

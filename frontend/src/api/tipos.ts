@@ -94,6 +94,8 @@ export interface Movimentacao {
   ordemServicoId: number | null;
   vendaId: number | null;
   observacao: string | null;
+  /** login de quem fez (nulo nas antigas) */
+  usuario: string | null;
   dataMovimentacao: string;
 }
 

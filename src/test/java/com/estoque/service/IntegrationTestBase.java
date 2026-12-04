@@ -12,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -25,6 +26,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
+// a senha do admin dos testes não depende de ADMIN_PASSWORD estar definido na máquina (AUDITORIA #34)
+@TestPropertySource(properties = "app.bootstrap.admin.password=admin123")
 public abstract class IntegrationTestBase {
 
     @Autowired protected JdbcTemplate jdbc;

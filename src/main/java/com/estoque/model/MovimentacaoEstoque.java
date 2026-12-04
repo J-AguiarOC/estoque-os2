@@ -57,6 +57,10 @@ public class MovimentacaoEstoque {
     @Column(updatable = false)
     private Long vendaId;
 
+    /** Quem fez a movimentação (nulo nas antigas e em rotina interna). */
+    @Column(name = "usuario_login", length = 50, updatable = false)
+    private String usuarioLogin;
+
     @Column(length = 255, updatable = false)
     private String observacao;
 
@@ -72,7 +76,7 @@ public class MovimentacaoEstoque {
      */
     public MovimentacaoEstoque(Produto produto, TipoMovimentacao tipo, OrigemMovimentacao origem,
                                BigDecimal quantidade, BigDecimal precoUnitario, BigDecimal saldoApos,
-                               Long referenciaId, String observacao) {
+                               Long referenciaId, String observacao, String usuarioLogin) {
         if ((origem == OrigemMovimentacao.MANUAL) != (referenciaId == null)) {
             throw new IllegalArgumentException("Origem %s com referência %s".formatted(origem, referenciaId));
         }
@@ -86,6 +90,7 @@ public class MovimentacaoEstoque {
         this.ordemServicoId = origem == OrigemMovimentacao.ORDEM_SERVICO ? referenciaId : null;
         this.vendaId = origem == OrigemMovimentacao.VENDA ? referenciaId : null;
         this.observacao = observacao;
+        this.usuarioLogin = usuarioLogin;
         this.dataMovimentacao = LocalDateTime.now();
     }
 
@@ -100,5 +105,6 @@ public class MovimentacaoEstoque {
     public Long getOrdemServicoId() { return ordemServicoId; }
     public Long getVendaId() { return vendaId; }
     public String getObservacao() { return observacao; }
+    public String getUsuarioLogin() { return usuarioLogin; }
     public LocalDateTime getDataMovimentacao() { return dataMovimentacao; }
 }

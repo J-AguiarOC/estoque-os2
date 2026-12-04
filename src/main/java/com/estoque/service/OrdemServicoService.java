@@ -25,6 +25,7 @@ import com.estoque.security.UsuarioLogado;
 import com.estoque.util.Dinheiro;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import com.estoque.util.Like;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -122,7 +123,7 @@ public class OrdemServicoService {
         Long numero = q.matches("\\d{1,18}") ? Long.valueOf(q) : null;
         LocalDateTime inicio = f.de() == null ? SEM_INICIO : f.de().atStartOfDay();
         LocalDateTime fim = f.ate() == null ? SEM_FIM : f.ate().plusDays(1).atStartOfDay();
-        String padrao = q.replace("!", "!!").replace("%", "!%").replace("_", "!_"); // literal no LIKE
+        String padrao = Like.literal(q);
         return ordens.buscar(inicio, fim, f.status(), f.clienteId(), padrao, numero, pageable)
                 .map(OrdemServicoResumo::from);
     }

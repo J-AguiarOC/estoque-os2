@@ -37,6 +37,7 @@ export function HistoricoDialogo({ produto, aoFechar }: { produto: Produto; aoFe
                 <th className="num">Quantidade</th>
                 {comValor && <th className="num">Valor</th>}
                 <th className="num">Saldo</th>
+                <th>Usuário</th>
                 <th>Observação</th>
               </tr>
             </thead>
@@ -51,6 +52,7 @@ export function HistoricoDialogo({ produto, aoFechar }: { produto: Produto; aoFe
                   </td>
                   {comValor && <td className="num">{m.valorTotal === undefined ? '' : formatarDinheiro(paraCentavos(m.valorTotal))}</td>}
                   <td className="num">{qtd(m.saldoApos)}</td>
+                  <td>{m.usuario ?? ''}</td>
                   <td>{m.observacao}</td>
                 </tr>
               ))}
