@@ -1,6 +1,7 @@
 package com.estoque.config;
 
 import com.estoque.security.BloqueioLoginFilter;
+import com.estoque.security.OrigemCruzadaFilter;
 import com.estoque.security.TentativasLogin;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
@@ -44,8 +45,10 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http, TentativasLogin tentativas,
                                            ObjectMapper json) throws Exception {
         http
-            // API stateless autenticada por HTTP Basic sobre HTTPS (ver guia, seção de segurança)
+            // API stateless com HTTP Basic: o token de CSRF (de sessão com cookie) dá lugar ao
+            // OrigemCruzadaFilter, que recusa escrita vinda de outro site (auditoria #11)
             .csrf(csrf -> csrf.disable())
+            .addFilterBefore(new OrigemCruzadaFilter(json), BasicAuthenticationFilter.class)
             // força bruta: login+IP ou IP bloqueado recebe 429 antes de a senha ser verificada
             .addFilterBefore(new BloqueioLoginFilter(tentativas, json), BasicAuthenticationFilter.class)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
