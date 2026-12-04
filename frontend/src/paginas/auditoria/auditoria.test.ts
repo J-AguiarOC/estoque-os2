@@ -20,11 +20,20 @@ const registro = (r: Partial<RegistroAuditoria>): RegistroAuditoria => ({
 describe('rótulos', () => {
   it('toda ação tem nome em português', () => {
     for (const nome of Object.values(NOMES_ACOES)) expect(nome).toMatch(/^[A-ZÁÉÍÓÚÇ]/);
-    expect(Object.keys(NOMES_ACOES)).toHaveLength(11);
+    expect(Object.keys(NOMES_ACOES)).toHaveLength(13);
   });
 });
 
 describe('descreverMudanca', () => {
+  it('CPF/CNPJ do cliente mascarado e formatado', () => {
+    expect(
+      descreverMudanca(registro({ campo: 'documento', valorAnterior: '***982247**', valorNovo: '**222333******' })),
+    ).toBe('CPF/CNPJ: ***.982.247-** → **.222.333/****-**');
+    expect(descreverMudanca(registro({ campo: 'documento', valorAnterior: null, valorNovo: '***982247**' }))).toBe(
+      'CPF/CNPJ: ***.982.247-**',
+    );
+  });
+
   it('preço em reais', () => {
     expect(descreverMudanca(registro({ campo: 'precoVenda', valorAnterior: '25.00', valorNovo: '29.90' }))).toBe(
       `Preço de venda: ${formatarDinheiro(2500)} → ${formatarDinheiro(2990)}`,

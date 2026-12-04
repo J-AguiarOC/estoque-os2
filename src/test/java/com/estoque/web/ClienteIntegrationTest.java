@@ -82,6 +82,88 @@ class ClienteIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk());
     }
 
+    /** #57: o documento de um cliente inativo continua ocupado; a mensagem diz isso, em vez de só "duplicado". */
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void recadastrarDocumentoDeClienteInativoAvisaQueEleEstaInativo() throws Exception {
+        long id = criarMaria();
+        mvc.perform(delete("/api/clientes/{id}", id)).andExpect(status().isNoContent());
+        criar("{\"nome\":\"Maria S.\",\"documento\":\"52998224725\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("inativo")))
+                .andExpect(jsonPath("$.detail").value(containsString("reativ")));
+        criar("{\"nome\":\"Outra\",\"documento\":\"11.222.333/0001-81\"}").andExpect(status().isCreated());
+        mvc.perform(put("/api/clientes/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Maria\",\"documento\":\"11222333000181\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.not(containsString("inativo"))));
+    }
+
+    /** #57: alteração, inativação e reativação de cliente ficam na auditoria; o documento, mascarado. */
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void alteracaoEInativacaoDeClienteVaoParaAAuditoria() throws Exception {
+        long id = criarMaria();
+        mvc.perform(put("/api/clientes/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Maria Lima\",\"documento\":\"11.222.333/0001-81\","
+                                + "\"telefone\":\"(11) 98765-4321\",\"email\":\"maria@exemplo.com\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/clientes/{id}", id)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/clientes/{id}/reativar", id)).andExpect(status().isOk());
+
+        // mais recente primeiro; telefone e e-mail não mudaram, então não aparecem
+        String corpo = mvc.perform(get("/api/auditoria").param("entidade", "CLIENTE")
+                        .param("entidadeId", String.valueOf(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(4))
+                .andExpect(jsonPath("$.content[0].acao").value("STATUS_CLIENTE"))
+                .andExpect(jsonPath("$.content[0].valorNovo").value("true"))
+                .andExpect(jsonPath("$.content[0].usuario").value("admin"))
+                .andExpect(jsonPath("$.content[1].acao").value("STATUS_CLIENTE"))
+                .andExpect(jsonPath("$.content[1].valorNovo").value("false"))
+                .andExpect(jsonPath("$.content[2].acao").value("ALTERACAO_CLIENTE"))
+                .andExpect(jsonPath("$.content[2].campo").value("documento"))
+                .andExpect(jsonPath("$.content[2].valorAnterior").value("***982247**"))
+                .andExpect(jsonPath("$.content[2].valorNovo").value("**222333******"))
+                .andExpect(jsonPath("$.content[3].campo").value("nome"))
+                .andExpect(jsonPath("$.content[3].valorAnterior").value("Maria Souza"))
+                .andExpect(jsonPath("$.content[3].valorNovo").value("Maria Lima"))
+                .andReturn().getResponse().getContentAsString();
+        // o documento inteiro não se espalha para a auditoria
+        org.assertj.core.api.Assertions.assertThat(corpo).doesNotContain("52998224725").doesNotContain("11222333000181");
+    }
+
+    /** #57/#19: cadastros simultâneos do mesmo documento: um passa, os outros recebem a mensagem do documento. */
+    @Test
+    void cadastrosSimultaneosDoMesmoDocumentoTemMensagemClara() throws Exception {
+        int tentativas = 6;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(tentativas);
+        java.util.concurrent.CountDownLatch largada = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<org.springframework.mock.web.MockHttpServletResponse>> respostas =
+                new java.util.ArrayList<>();
+        for (int i = 0; i < tentativas; i++) {
+            respostas.add(pool.submit(() -> {
+                largada.await();
+                return mvc.perform(post("/api/clientes").with(user("admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON).content(MARIA)).andReturn().getResponse();
+            }));
+        }
+        largada.countDown();
+        int criados = 0;
+        for (var f : respostas) {
+            var r = f.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            if (r.getStatus() == 201) {
+                criados++;
+            } else {
+                org.assertj.core.api.Assertions.assertThat(r.getStatus()).isEqualTo(409);
+                org.assertj.core.api.Assertions.assertThat(r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                        .contains("Já existe um cliente com este CPF/CNPJ");
+            }
+        }
+        pool.shutdown();
+        org.assertj.core.api.Assertions.assertThat(criados).isEqualTo(1);
+    }
+
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminBuscaPorParteDoNomeOuComecoDoDocumentoEVeTudo() throws Exception {

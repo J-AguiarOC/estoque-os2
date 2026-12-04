@@ -7,11 +7,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Optional;
+
 public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 
-    boolean existsByDocumento(String documento);
-
-    boolean existsByDocumentoAndIdNot(String documento, Long id);
+    /** Ativo ou inativo: o documento continua ocupado depois da inativação (UNIQUE). */
+    Optional<Cliente> findByDocumento(String documento);
 
     /**
      * Parte do nome ({@code q} já escapado por {@link com.estoque.util.Like#literal}), ou o documento (sem pontuação): o começo dele se {@code docExato} for falso, só o

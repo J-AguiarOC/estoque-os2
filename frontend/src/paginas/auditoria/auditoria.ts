@@ -1,5 +1,6 @@
 import type { AcaoAuditada, RegistroAuditoria, StatusOrdemServico } from '../../api/tipos';
 import { formatarDinheiro, lerDinheiro } from '../../util/dinheiro';
+import { formatarDocumento } from '../../util/documento';
 import { SITUACOES } from '../ordens/ordem';
 import { periodo } from '../relatorios/relatorios';
 import { nomeDoPerfil } from '../usuarios/formUsuario';
@@ -16,6 +17,8 @@ export const NOMES_ACOES: Record<AcaoAuditada, string> = {
   ALTERACAO_USUARIO: 'Usuário alterado',
   STATUS_USUARIO: 'Usuário ativado ou desativado',
   REDEFINICAO_SENHA: 'Senha redefinida',
+  ALTERACAO_CLIENTE: 'Cliente alterado',
+  STATUS_CLIENTE: 'Cliente ativado ou inativado',
 };
 
 export const NOMES_ENTIDADES: Record<string, string> = {
@@ -23,6 +26,7 @@ export const NOMES_ENTIDADES: Record<string, string> = {
   PRODUTO: 'Produto',
   VENDA: 'Venda',
   USUARIO: 'Usuário',
+  CLIENTE: 'Cliente',
 };
 
 const NOMES_CAMPOS: Record<string, string> = {
@@ -35,6 +39,9 @@ const NOMES_CAMPOS: Record<string, string> = {
   nome: 'Nome',
   desconto: 'Desconto',
   valorDevolvido: 'Valor devolvido',
+  documento: 'CPF/CNPJ',
+  telefone: 'Telefone',
+  email: 'E-mail',
 };
 
 const CAMPOS_DINHEIRO = new Set(['precoVenda', 'precoCusto', 'precoUnitario', 'desconto', 'valorDevolvido']);
@@ -46,6 +53,7 @@ function valor(campo: string, v: string): string {
   }
   if (campo === 'ativo') return v === 'true' ? 'ativo' : 'inativo';
   if (campo === 'perfil') return nomeDoPerfil(v as never);
+  if (campo === 'documento') return formatarDocumento(v); // já vem mascarado da API
   if (campo === 'status' && v in SITUACOES) return SITUACOES[v as StatusOrdemServico];
   if (campo === 'status') return v.charAt(0) + v.slice(1).toLowerCase(); // CONCLUIDA → Concluida (venda)
   return v;

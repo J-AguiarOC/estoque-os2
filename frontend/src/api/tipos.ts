@@ -484,7 +484,9 @@ export type AcaoAuditada =
   | 'CRIACAO_USUARIO'
   | 'ALTERACAO_USUARIO'
   | 'STATUS_USUARIO'
-  | 'REDEFINICAO_SENHA';
+  | 'REDEFINICAO_SENHA'
+  | 'ALTERACAO_CLIENTE'
+  | 'STATUS_CLIENTE';
 
 /** AuditoriaResponse */
 export interface RegistroAuditoria {

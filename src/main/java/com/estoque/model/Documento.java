@@ -2,8 +2,6 @@ package com.estoque.model;
 
 import com.estoque.exception.CampoInvalidoException;
 
-import java.util.Locale;
-
 /**
  * CPF ou CNPJ do cliente. Guardado sem pontuação e em maiúsculas; os dígitos verificadores são conferidos.
  * <ul>
@@ -65,9 +63,18 @@ public final class Documento {
         return texto != null && texto.indexOf('*') >= 0;
     }
 
-    /** Tira pontos, traços, barras e espaços; letras em maiúsculas. Serve também para a busca. */
+    /**
+     * Tira pontos, traços, barras e espaços; só a-z vira A-Z. Serve também para a busca. Não usa
+     * {@code toUpperCase}: ele transforma ı em I e ſ em S, que passariam como letra de CNPJ (AUDITORIA #58).
+     */
     public static String semPontuacao(String texto) {
-        return texto.replaceAll("[\\s./-]", "").toUpperCase(Locale.ROOT);
+        String limpo = texto.replaceAll("[\\s./-]", "");
+        StringBuilder sb = new StringBuilder(limpo.length());
+        for (int i = 0; i < limpo.length(); i++) {
+            char c = limpo.charAt(i);
+            sb.append(c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c);
+        }
+        return sb.toString();
     }
 
     static boolean cpfValido(String cpf) {

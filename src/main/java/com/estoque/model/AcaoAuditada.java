@@ -13,5 +13,8 @@ public enum AcaoAuditada {
     ALTERACAO_USUARIO,
     STATUS_USUARIO,
     /** Registra só que a senha foi trocada, e por quem; nunca a senha nem o hash. */
-    REDEFINICAO_SENHA
+    REDEFINICAO_SENHA,
+    /** Campo do cadastro de cliente alterado; o CPF/CNPJ vai mascarado (LGPD). */
+    ALTERACAO_CLIENTE,
+    STATUS_CLIENTE
 }

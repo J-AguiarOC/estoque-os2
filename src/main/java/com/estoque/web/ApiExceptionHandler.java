@@ -19,6 +19,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /** Todos os erros saem como RFC 7807 (application/problem+json). */
@@ -55,11 +56,35 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 "O registro foi alterado por outra operação. Tente novamente.");
     }
 
+    /**
+     * Mensagem por restrição (AUDITORIA #19): o nome da restrição é procurado no texto do banco, que no
+     * PostgreSQL vem como {@code "uk_clientes_documento"} e no H2 como {@code PUBLIC.UK_CLIENTES_DOCUMENTO_...}.
+     * Em geral é uma corrida que passou pela checagem do serviço. O texto do banco (que traz o valor gravado)
+     * nunca vai para a resposta.
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail integridade(DataIntegrityViolationException ex) {
-        return problema(HttpStatus.CONFLICT, "Violação de integridade",
-                "A operação viola uma restrição de dados (registro duplicado ou em uso).");
+        String banco = String.valueOf(ex.getMostSpecificCause().getMessage()).toLowerCase(Locale.ROOT);
+        String detalhe = RESTRICOES.entrySet().stream()
+                .filter(e -> banco.contains(e.getKey()))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElse("A operação viola uma restrição de dados (registro duplicado ou em uso).");
+        return problema(HttpStatus.CONFLICT, "Violação de integridade", detalhe);
     }
+
+    /** Restrições que um uso normal pode atingir (corrida entre dois pedidos), com a mensagem de cada uma. */
+    private static final Map<String, String> RESTRICOES = Map.ofEntries(
+            Map.entry("uk_clientes_documento", "Já existe um cliente com este CPF/CNPJ"),
+            Map.entry("uk_produtos_sku", "Já existe um produto com este SKU"),
+            Map.entry("uk_produtos_codigo_barras", "Já existe um produto com este código de barras"),
+            Map.entry("uk_usuarios_login", "Já existe um usuário com este login"),
+            Map.entry("uk_caixas_operador_aberto", "Este operador já tem um caixa aberto"),
+            Map.entry("uk_item_os_produto", "O produto já está na OS: altere a quantidade do item"),
+            Map.entry("uk_vendas_chave", "Esta venda já está sendo registrada (mesma Idempotency-Key): consulte antes de repetir"),
+            Map.entry("fk_item_produto", "O produto está em uso em uma OS"),
+            Map.entry("fk_itens_venda_produto", "O produto está em uso em uma venda"),
+            Map.entry("fk_mov_produto", "O produto está em uso no histórico de estoque"));
 
     @ExceptionHandler(CampoInvalidoException.class)
     ProblemDetail campoInvalido(CampoInvalidoException ex) {

@@ -23,6 +23,19 @@ class DocumentoTest {
         assertThat(Documento.normalizar("12.abc.345/01de-35")).isEqualTo("12ABC34501DE35");
     }
 
+    /**
+     * #58: só A-Z e a-z contam como letra. O {@code toUpperCase} transforma o i sem ponto (ı) em I e o s longo
+     * (ſ) em S; sem a correção, "12ſıc34501de14" passava como o CNPJ válido 12SIC34501DE14.
+     */
+    @Test
+    void letraForaDoAsciiNaoViraLetraDeCnpj() {
+        assertThat(Documento.normalizar("12.sic.345/01de-14")).isEqualTo("12SIC34501DE14");
+        assertThatThrownBy(() -> Documento.normalizar("12.ſıc.345/01de-14"))
+                .isInstanceOf(CampoInvalidoException.class)
+                .hasMessageContaining("Informe um CPF");
+        assertThat(Documento.semPontuacao("12.ſıc")).isEqualTo("12ſıC");
+    }
+
     @Test
     void vazioViraNulo() {
         assertThat(Documento.normalizar(null)).isNull();
