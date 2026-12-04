@@ -153,4 +153,48 @@ class AuditoriaIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isArray());
     }
+    private JsonNode consultar(String... params) throws Exception {
+        var req = get("/api/auditoria").with(ADMIN);
+        for (int i = 0; i < params.length; i += 2) {
+            req = req.param(params[i], params[i + 1]);
+        }
+        String corpo = mvc.perform(req).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.readTree(corpo).get("content");
+    }
+
+    @Test
+    void filtraPorAcaoUsuarioPeriodoEEntidade() throws Exception {
+        long os = abrirOs("[]");
+        mvc.perform(patch("/api/ordens-servico/{id}/cancelar", os).with(VENDEDOR)).andExpect(status().isOk());
+        long produto = produto("P-1", "10.00", "25.00", 0);
+        mvc.perform(put("/api/produtos/{id}", produto).with(ESTOQUISTA).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sku\":\"P-1\",\"nome\":\"Produto\",\"precoCusto\":10,\"precoVenda\":30}"))
+                .andExpect(status().isOk());
+        String hoje = java.time.LocalDate.now().toString();
+        String amanha = java.time.LocalDate.now().plusDays(1).toString();
+
+        assertThat(consultar()).hasSize(2);
+        assertThat(consultar("acao", "CANCELAMENTO_OS")).singleElement()
+                .satisfies(r -> assertThat(r.get("entidadeId").asLong()).isEqualTo(os));
+        assertThat(consultar("usuario", "ESTOQUISTA1")).singleElement() // login sem diferença de maiúsculas
+                .satisfies(r -> assertThat(r.get("acao").asText()).isEqualTo("ALTERACAO_PRECO_PRODUTO"));
+        assertThat(consultar("entidade", "produto")).hasSize(1);
+        assertThat(consultar("de", hoje, "ate", hoje)).hasSize(2);
+        assertThat(consultar("de", amanha)).isEmpty();
+        assertThat(consultar("acao", "CANCELAMENTO_OS", "usuario", "estoquista1")).isEmpty();
+    }
+
+    @Test
+    void periodoInvertidoOuAcaoDesconhecidaDa400() throws Exception {
+        mvc.perform(get("/api/auditoria").with(ADMIN).param("de", "2026-12-10").param("ate", "2026-12-01"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/auditoria").with(ADMIN).param("acao", "NAO_EXISTE"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void soOAdminConsultaAAuditoria() throws Exception {
+        mvc.perform(get("/api/auditoria").with(VENDEDOR)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/auditoria").with(ESTOQUISTA)).andExpect(status().isForbidden());
+    }
 }
