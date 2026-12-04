@@ -37,12 +37,12 @@ export function lerDinheiro(texto: string): number | null {
   if (t === '') return null;
 
   if (t.includes(',')) {
-    // vírgula decimal: os pontos só podem separar milhar
-    if (!/^\d{1,3}(\.\d{3})*(,\d{0,2})?$/.test(t) && !/^\d+(,\d{0,2})?$/.test(t)) return null;
+    // vírgula decimal: os pontos só podem separar milhar, e um número com milhar não começa em 0 (#52)
+    if (!/^[1-9]\d{0,2}(\.\d{3})*(,\d{0,2})?$/.test(t) && !/^\d+(,\d{0,2})?$/.test(t)) return null;
     t = t.replace(/\./g, '').replace(',', '.');
   } else if (/^\d+\.\d{1,2}$/.test(t)) {
     // "12.50": ponto decimal (teclado numérico em layout americano)
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(t)) {
+  } else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) {
     t = t.replace(/\./g, ''); // "1.234": milhar
   } else if (!/^\d+$/.test(t)) {
     return null;

@@ -26,6 +26,17 @@ export class ErroApi extends Error {
   }
 }
 
+/**
+ * Prazo de cada chamada (#53). Passou, o pedido é cancelado e vira ErroApi(0). Uma venda pode ter sido
+ * gravada mesmo assim: o PDV reenvia com a mesma Idempotency-Key e recebe a mesma venda, sem duplicar.
+ */
+export const PRAZO_MS = 30_000;
+
+const SEM_RESPOSTA_NO_PRAZO =
+  'O servidor não respondeu a tempo. Confira a rede e tente de novo: uma venda repetida não é registrada duas vezes.';
+const RESPOSTA_INESPERADA =
+  'Resposta inesperada do servidor: a API não foi alcançada. Confira a rede e tente de novo.';
+
 const MENSAGEM_PADRAO: Record<number, string> = {
   0: 'Sem conexão com o servidor. Confira a rede e tente de novo.',
   401: 'Usuário ou senha inválidos.',
@@ -73,6 +84,8 @@ async function enviar(metodo: string, caminho: string, opcoes: Opcoes, aceita: s
   if (cred) headers.Authorization = cabecalhoBasic(cred);
   if (opcoes.corpo !== undefined) headers['Content-Type'] = 'application/json';
 
+  const controle = new AbortController();
+  const prazo = setTimeout(() => controle.abort(), PRAZO_MS);
   let resposta: Response;
   try {
     resposta = await fetch(caminho, {
@@ -80,9 +93,12 @@ async function enviar(metodo: string, caminho: string, opcoes: Opcoes, aceita: s
       headers,
       body: opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo),
       cache: 'no-store',
+      signal: controle.signal,
     });
   } catch {
-    throw new ErroApi(0, MENSAGEM_PADRAO[0]!);
+    throw new ErroApi(0, controle.signal.aborted ? SEM_RESPOSTA_NO_PRAZO : MENSAGEM_PADRAO[0]!);
+  } finally {
+    clearTimeout(prazo);
   }
 
   if (!resposta.ok) {
@@ -109,7 +125,13 @@ async function erroDe(resposta: Response): Promise<ErroApi> {
 async function json<T>(metodo: string, caminho: string, opcoes: Opcoes = {}): Promise<T> {
   const resposta = await enviar(metodo, caminho, opcoes, 'application/json, application/problem+json');
   if (resposta.status === 204) return undefined as T;
-  return (await resposta.json()) as T;
+  // o index.html do fallback do SPA chega como 200 quando o /api não alcança a API (#53)
+  if (!(resposta.headers.get('Content-Type') ?? '').includes('json')) throw new ErroApi(0, RESPOSTA_INESPERADA);
+  try {
+    return (await resposta.json()) as T;
+  } catch {
+    throw new ErroApi(0, RESPOSTA_INESPERADA);
+  }
 }
 
 export const api = {

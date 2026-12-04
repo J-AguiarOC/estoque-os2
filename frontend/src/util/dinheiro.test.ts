@@ -23,7 +23,9 @@ describe('lerDinheiro', () => {
     expect(lerDinheiro(texto)).toBe(centavos);
   });
 
-  it.each(['', 'abc', '-5', '12,345', '1.23.4', '12,5,0', '1,234.56', '12.345,6.7', '.5', '1e3'])(
+  // #52: grupo de milhar que começa em 0 não existe ("0.500" era lido como R$ 500,00)
+  it.each(['', 'abc', '-5', '12,345', '1.23.4', '12,5,0', '1,234.56', '12.345,6.7', '.5', '1e3', '0.500',
+    '0.500,00', '00.500', '0.000'])(
     'recusa "%s"',
     (texto) => {
       expect(lerDinheiro(texto)).toBeNull();

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aoNaoAutorizado, api, cabecalhoBasic, definirCredenciais, ErroApi } from './cliente';
+import { aoNaoAutorizado, api, cabecalhoBasic, definirCredenciais, ErroApi, PRAZO_MS } from './cliente';
 
 describe('cabecalhoBasic', () => {
   it('codifica login e senha em UTF-8, como o Spring decodifica', () => {
@@ -62,6 +62,53 @@ describe('api', () => {
       status: 403,
       message: 'Seu perfil não tem permissão para esta ação.',
     });
+  });
+
+  // #53: proxy que não responde não deixa o PDV "finalizando" para sempre
+  it('sem resposta no prazo, cancela o pedido e vira status 0', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn().mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise((_ok, falha) => {
+            init.signal?.addEventListener('abort', () => falha(new DOMException('abortado', 'AbortError')));
+          }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const pedido = api.post('/api/vendas', {}).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(PRAZO_MS - 1);
+      expect((fetch.mock.calls[0]![1] as RequestInit).signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const erro = await pedido;
+      expect(erro).toBeInstanceOf(ErroApi);
+      expect(erro).toMatchObject({ status: 0 });
+      expect((erro as ErroApi).message).toContain('não respondeu');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('resposta rápida não deixa o prazo correndo', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resposta(200, { ok: 1 }, 'application/json')));
+      await expect(api.get('/api/me')).resolves.toEqual({ ok: 1 });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // #53: o index.html do fallback do SPA chega como 200 quando o /api não alcança a API
+  it('200 que não é JSON vira ErroApi, não SyntaxError', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('<!doctype html><html></html>', { status: 200, headers: { 'Content-Type': 'text/html' } })),
+    );
+    const erro = await api.get('/api/me').catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(ErroApi);
+    expect(erro).toMatchObject({ status: 0 });
+    expect((erro as ErroApi).message).toContain('inesperada');
   });
 
   it('falha de rede vira status 0', async () => {
