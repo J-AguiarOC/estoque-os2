@@ -7,7 +7,6 @@ import com.estoque.model.StatusVenda;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import com.estoque.exception.BusinessException;
 import com.estoque.exception.EstoqueInsuficienteException;
 import com.estoque.exception.CampoInvalidoException;
@@ -33,6 +32,7 @@ import com.estoque.repository.VendaRepository;
 import com.estoque.security.UsuarioLogado;
 import com.estoque.util.Dinheiro;
 import com.estoque.util.Formato;
+import com.estoque.util.Periodos;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -177,23 +177,16 @@ public class VendaService {
                          String operador, Long clienteId) {
     }
 
-    private static final LocalDateTime SEM_INICIO = LocalDateTime.of(1970, 1, 1, 0, 0);
-    private static final LocalDateTime SEM_FIM = LocalDateTime.of(9999, 1, 1, 0, 0);
-
     /**
      * Histórico, mais recentes primeiro. ADMIN e VENDAS veem todas (filtro opcional por operador); os
      * demais, só as próprias, qualquer que seja o operador pedido.
      */
     @Transactional(readOnly = true)
     public Page<VendaResumo> listar(Filtro f, Pageable pageable) {
-        if (f.de() != null && f.ate() != null && f.de().isAfter(f.ate())) {
-            throw new CampoInvalidoException("de", "A data inicial deve ser anterior ou igual à final");
-        }
+        Periodos.Intervalo periodo = Periodos.doFiltro(f.de(), f.ate());
         boolean veTodas = UsuarioLogado.possui(Perfil.ADMIN) || UsuarioLogado.possui(Perfil.VENDAS);
         String operador = veTodas ? vazioParaNulo(f.operador()) : UsuarioLogado.login();
-        LocalDateTime inicio = f.de() == null ? SEM_INICIO : f.de().atStartOfDay();
-        LocalDateTime fim = f.ate() == null ? SEM_FIM : f.ate().plusDays(1).atStartOfDay();
-        return vendas.buscar(inicio, fim, f.status(), f.numero(), f.caixaId(), operador, f.clienteId(), pageable)
+        return vendas.buscar(periodo.inicio(), periodo.fim(), f.status(), f.numero(), f.caixaId(), operador, f.clienteId(), pageable)
                 .map(VendaResumo::from);
     }
 

@@ -109,12 +109,6 @@ public class OrdemServico {
         preencher(clienteId, cliente, descricaoProblema, valorMaoDeObra, novosItens);
     }
 
-    /** Preço que o item do produto tem hoje nesta OS (nulo se o produto não está na OS). */
-    public BigDecimal precoAtualDe(Long produtoId) {
-        return itens.stream().filter(i -> i.getProduto().getId().equals(produtoId))
-                .map(ItemOrdemServico::getPrecoUnitario).findFirst().orElse(null);
-    }
-
     public void iniciar() {
         transitar(StatusOrdemServico.EM_ANDAMENTO);
     }

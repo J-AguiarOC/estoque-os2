@@ -1,10 +1,10 @@
 package com.estoque.service;
 
 import com.estoque.dto.AuditoriaResponse;
-import com.estoque.exception.CampoInvalidoException;
 import com.estoque.model.AcaoAuditada;
 import com.estoque.model.Auditoria;
 import com.estoque.repository.AuditoriaRepository;
+import com.estoque.util.Periodos;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Locale;
 
 @Service
@@ -46,19 +45,12 @@ public class AuditoriaService {
                          String entidade, Long entidadeId) {
     }
 
-    private static final LocalDateTime SEM_INICIO = LocalDateTime.of(1970, 1, 1, 0, 0);
-    private static final LocalDateTime SEM_FIM = LocalDateTime.of(9999, 1, 1, 0, 0);
-
     @Transactional(readOnly = true)
     public Page<AuditoriaResponse> buscar(Filtro f, Pageable pageable) {
-        if (f.de() != null && f.ate() != null && f.de().isAfter(f.ate())) {
-            throw new CampoInvalidoException("de", "A data inicial deve ser anterior ou igual à final");
-        }
-        LocalDateTime inicio = f.de() == null ? SEM_INICIO : f.de().atStartOfDay();
-        LocalDateTime fim = f.ate() == null ? SEM_FIM : f.ate().plusDays(1).atStartOfDay();
+        Periodos.Intervalo periodo = Periodos.doFiltro(f.de(), f.ate());
         String usuario = vazioParaNulo(f.usuario());
         String entidade = vazioParaNulo(f.entidade());
-        return auditoria.buscar(inicio, fim, entidade == null ? null : entidade.toUpperCase(Locale.ROOT),
+        return auditoria.buscar(periodo.inicio(), periodo.fim(), entidade == null ? null : entidade.toUpperCase(Locale.ROOT),
                         f.entidadeId(), f.acao(), usuario == null ? null : usuario.toLowerCase(Locale.ROOT), pageable)
                 .map(AuditoriaResponse::from);
     }

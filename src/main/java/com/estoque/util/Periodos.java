@@ -3,6 +3,7 @@ package com.estoque.util;
 import com.estoque.exception.CampoInvalidoException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
 /**
@@ -25,6 +26,27 @@ public final class Periodos {
             throw new CampoInvalidoException(campo,
                     "Data fora do intervalo aceito (%d a %d)".formatted(ANO_MINIMO, ANO_MAXIMO));
         }
+    }
+
+    /** Intervalo [inicio, fim) de uma consulta por data. */
+    public record Intervalo(LocalDateTime inicio, LocalDateTime fim) {
+    }
+
+    private static final LocalDateTime SEM_INICIO = LocalDateTime.of(1970, 1, 1, 0, 0);
+    private static final LocalDateTime SEM_FIM = LocalDateTime.of(9999, 1, 1, 0, 0);
+
+    /**
+     * Filtro de lista com {@code de} e {@code ate} opcionais (dias inteiros): confere o ano das duas e a
+     * ordem (400 no campo); sem uma delas, o intervalo fica aberto daquele lado.
+     */
+    public static Intervalo doFiltro(LocalDate de, LocalDate ate) {
+        conferirAno(de, "de");
+        conferirAno(ate, "ate");
+        if (de != null && ate != null && de.isAfter(ate)) {
+            throw new CampoInvalidoException("de", "A data inicial deve ser anterior ou igual à final");
+        }
+        return new Intervalo(de == null ? SEM_INICIO : de.atStartOfDay(),
+                ate == null ? SEM_FIM : ate.plusDays(1).atStartOfDay());
     }
 
     /** Período [de, ate] (dias inteiros) com no máximo {@value #MAXIMO_DIAS} dias. */

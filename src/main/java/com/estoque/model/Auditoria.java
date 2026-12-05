@@ -39,10 +39,10 @@ public class Auditoria {
     @Column(length = 50, updatable = false)
     private String campo;
 
-    @Column(length = 100, updatable = false)
+    @Column(length = 255, updatable = false)
     private String valorAnterior;
 
-    @Column(length = 100, updatable = false)
+    @Column(length = 255, updatable = false)
     private String valorNovo;
 
     @Column(length = 255, updatable = false)

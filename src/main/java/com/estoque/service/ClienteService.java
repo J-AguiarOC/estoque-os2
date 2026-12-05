@@ -117,7 +117,7 @@ public class ClienteService {
                 pageable = PageRequest.of(pageable.getPageNumber(), PAGINA_MAXIMA, pageable.getSort());
             }
         }
-        return clientes.buscar(Like.literal(texto), doc, !admin, incluirInativos, pageable)
+        return clientes.buscar(Like.literal(texto), Like.literal(doc), !admin, incluirInativos, pageable)
                 .map(c -> ClienteResponse.from(c, admin));
     }
 

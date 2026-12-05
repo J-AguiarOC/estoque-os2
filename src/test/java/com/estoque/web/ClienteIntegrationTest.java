@@ -133,6 +133,35 @@ class ClienteIntegrationTest extends IntegrationTestBase {
         org.assertj.core.api.Assertions.assertThat(corpo).doesNotContain("52998224725").doesNotContain("11222333000181");
     }
 
+    /** % e _ no começo do documento são texto, não curinga (regra das buscas com LIKE). */
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void buscaPorComecoDoDocumentoNaoAceitaCuringa() throws Exception {
+        criarMaria();
+        mvc.perform(get("/api/clientes").param("q", "529"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
+        mvc.perform(get("/api/clientes").param("q", "%"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(0));
+        mvc.perform(get("/api/clientes").param("q", "5_9"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(0));
+    }
+
+    /** Nome e e-mail aceitam 120 caracteres; a auditoria guarda os dois valores inteiros (V16). */
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void alterarClienteComNomeEEmailDe120CaracteresVaiInteiroParaAAuditoria() throws Exception {
+        long id = criarMaria();
+        String nomeLongo = "N".repeat(120);
+        String emailLongo = "e".repeat(60) + "@" + "d".repeat(45) + ".com"; // 110: a parte local vai até 64
+        mvc.perform(put("/api/clientes/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"" + nomeLongo + "\",\"email\":\"" + emailLongo + "\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/auditoria").param("entidade", "CLIENTE").param("entidadeId", String.valueOf(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.campo == 'nome')].valorNovo").value(nomeLongo))
+                .andExpect(jsonPath("$.content[?(@.campo == 'email')].valorNovo").value(emailLongo));
+    }
+
     /** #57/#19: cadastros simultâneos do mesmo documento: um passa, os outros recebem a mensagem do documento. */
     @Test
     void cadastrosSimultaneosDoMesmoDocumentoTemMensagemClara() throws Exception {

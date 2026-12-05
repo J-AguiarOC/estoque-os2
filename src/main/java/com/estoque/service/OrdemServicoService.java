@@ -27,12 +27,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import com.estoque.util.Like;
 import com.estoque.util.Formato;
+import com.estoque.util.Periodos;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,15 +64,12 @@ public class OrdemServicoService {
     public record Filtro(StatusOrdemServico status, String q, LocalDate de, LocalDate ate, Long clienteId) {
     }
 
-    private static final LocalDateTime SEM_INICIO = LocalDateTime.of(1970, 1, 1, 0, 0);
-    private static final LocalDateTime SEM_FIM = LocalDateTime.of(9999, 1, 1, 0, 0);
-
     @Transactional
     public OrdemServicoResponse criar(OrdemServicoRequest req) {
         Cliente cliente = resolverCliente(req, null);
         OrdemServico os = ordens.save(OrdemServico.abrir(cliente == null ? null : cliente.getId(),
                 cliente == null ? req.cliente() : cliente.getNome(), req.descricaoProblema(),
-                req.valorMaoDeObra(), resolverItens(req.itens(), Map.of())));
+                req.valorMaoDeObra(), resolverItens(req.itens(), travarProdutos(req.itens()), Map.of())));
         auditarPrecosManuais(os, Map.of());
         return OrdemServicoResponse.from(os);
     }
@@ -80,13 +77,15 @@ public class OrdemServicoService {
     @Transactional
     public OrdemServicoResponse atualizar(Long id, OrdemServicoRequest req) {
         travar(id);
-        travarProdutos(req.itens()); // antes do detalhe: os produtos entram no contexto travados e atualizados
+        // antes do detalhe: os produtos entram no contexto travados e atualizados
+        Map<Long, Produto> produtosTravados = travarProdutos(req.itens());
         OrdemServico os = obterDetalhe(id);
         Map<Long, BigDecimal> precosAnteriores = os.getItens().stream()
                 .collect(Collectors.toMap(i -> i.getProduto().getId(), ItemOrdemServico::getPrecoUnitario));
         Cliente cliente = resolverCliente(req, os);
         os.atualizar(cliente == null ? null : cliente.getId(), cliente == null ? req.cliente() : cliente.getNome(),
-                req.descricaoProblema(), req.valorMaoDeObra(), resolverItens(req.itens(), precosAnteriores));
+                req.descricaoProblema(), req.valorMaoDeObra(),
+                resolverItens(req.itens(), produtosTravados, precosAnteriores));
         auditarPrecosManuais(os, precosAnteriores);
         return OrdemServicoResponse.from(os);
     }
@@ -118,15 +117,11 @@ public class OrdemServicoService {
 
     @Transactional(readOnly = true)
     public Page<OrdemServicoResumo> listar(Filtro f, Pageable pageable) {
-        if (f.de() != null && f.ate() != null && f.de().isAfter(f.ate())) {
-            throw new CampoInvalidoException("de", "A data inicial deve ser anterior ou igual à final");
-        }
+        Periodos.Intervalo periodo = Periodos.doFiltro(f.de(), f.ate());
         String q = f.q() == null ? "" : f.q().trim();
         Long numero = q.matches("\\d{1,18}") ? Long.valueOf(q) : null;
-        LocalDateTime inicio = f.de() == null ? SEM_INICIO : f.de().atStartOfDay();
-        LocalDateTime fim = f.ate() == null ? SEM_FIM : f.ate().plusDays(1).atStartOfDay();
         String padrao = Like.literal(q);
-        return ordens.buscar(inicio, fim, f.status(), f.clienteId(), padrao, numero, pageable)
+        return ordens.buscar(periodo.inicio(), periodo.fim(), f.status(), f.clienteId(), padrao, numero, pageable)
                 .map(OrdemServicoResumo::from);
     }
 
@@ -215,15 +210,15 @@ public class OrdemServicoService {
 
     /**
      * Trava os produtos pedidos em ordem de id (pendência da etapa 7): a troca de unidade do produto, que
-     * também trava a linha, não cruza com uma OS que está ganhando o item. Na mesma transação, travar de
-     * novo não espera.
+     * também trava a linha, não cruza com uma OS que está ganhando o item. Devolve os produtos por id.
      */
-    private List<Produto> travarProdutos(List<ItemOrdemServicoRequest> reqs) {
+    private Map<Long, Produto> travarProdutos(List<ItemOrdemServicoRequest> reqs) {
         if (reqs == null || reqs.isEmpty()) {
-            return List.of();
+            return Map.of();
         }
         Set<Long> ids = reqs.stream().map(ItemOrdemServicoRequest::produtoId).collect(Collectors.toSet());
-        return produtos.findAllByIdForUpdate(ids);
+        return produtos.findAllByIdForUpdate(ids).stream()
+                .collect(Collectors.toMap(Produto::getId, Function.identity()));
     }
 
     /** Trava a linha da OS (404 se não existe); os itens são lidos depois, por {@link #obterDetalhe}. */
@@ -237,16 +232,14 @@ public class OrdemServicoService {
     }
 
     /**
-     * Resolve todos os produtos em UMA consulta e valida existência/atividade. Preço informado diferente
-     * do cadastro e do que o item já tem na OS: só o ADMIN (AUDITORIA #13, mesma regra da venda).
+     * Valida existência/atividade dos produtos já travados por {@link #travarProdutos}. Preço informado
+     * diferente do cadastro e do que o item já tem na OS: só o ADMIN (AUDITORIA #13, mesma regra da venda).
      */
-    private List<NovoItem> resolverItens(List<ItemOrdemServicoRequest> reqs, Map<Long, BigDecimal> precosAtuais) {
+    private List<NovoItem> resolverItens(List<ItemOrdemServicoRequest> reqs, Map<Long, Produto> porId,
+                                         Map<Long, BigDecimal> precosAtuais) {
         if (reqs == null || reqs.isEmpty()) {
             return List.of();
         }
-        Map<Long, Produto> porId = travarProdutos(reqs).stream()
-                .collect(Collectors.toMap(Produto::getId, Function.identity()));
-
         List<NovoItem> itens = new ArrayList<>(reqs.size());
         for (ItemOrdemServicoRequest r : reqs) {
             Produto p = porId.get(r.produtoId());
