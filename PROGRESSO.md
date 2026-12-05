@@ -492,5 +492,26 @@ As três telas que estavam "em construção" agora funcionam de ponta a ponta, e
 - Validação das novas travas e da V11 no PostgreSQL (#6): testadas só no H2.
 - Criar OS continua sem travar o produto (corrida rara com a troca de unidade, já registrada no Lote 1).
 
+## Etapa 8B: Finalização (em andamento desde 2026-12-04, branch `etapa8/finalizacao`, criada a partir de `etapa8/os-usuarios-auditoria`; plano aprovado)
+Fechar tudo o que estava aberto na auditoria, pôr o cliente na venda e preparar a homologação. Plano: `plans/pending/2026-12-04-finalizacao.md`.
+- **Fases 1 a 4 (código e infraestrutura):** todos os itens abertos da auditoria resolvidos, commit a commit (tabela com commit e prova em `AUDITORIA.md`, seção "Etapa 8B"):
+  - `63c9598` Spring Boot 3.5.16; `ed71e09` CPF/CNPJ mascarado no balcão; `af3ce58` sessão do navegador com prazo; `65e78f5` escrita de outro site recusada (CSRF);
+  - `83083de` cliente do cadastro na venda (escopo 4.2; migração **V12**), no histórico, no comprovante e no rascunho da tela;
+  - `184c3a9` estoque (**V13**: usuário na movimentação); `d1e7cbd` relatórios (**V14**: índices); `ace221e` venda e caixa (**V15**: CHECKs do fechamento); `3db7e53` clientes; `db0f1a6` mensagens com números em pt-BR; `d940fa8` fuso da loja por padrão e trava do produto ao criar/alterar OS; `4287f72` matriz de permissões;
+  - `90f238f` e `0aeed57` frontend e cupom; `abffd5f` infraestrutura (app sem superusuário, imagens fixas, containers endurecidos, HSTS, modo rede local com `tls internal`, scripts sem executar o `.env`).
+- **Fase 5 (revisão):** `/code-review high` da branch inteira: 3 bugs novos confirmados com teste vermelho e corrigidos em `ee63269` (auditoria com valores de 120 caracteres, **V16**; data absurda nas listas → 400; curinga na busca por documento) — itens #63 a #65 da auditoria. Conferências por script: DTOs × `api/tipos.ts`, `SecurityConfig` × `auth/permissoes.ts`, arquivos e símbolos citados nos documentos e no Javadoc — nada fora do lugar. README, CLAUDE.md e AUDITORIA.md atualizados; `APP_FUSO` repassado no `docker-compose.yml` e no `.env.example`.
+- **Testes:**
+  - `mvn test`: 381 testes, 0 falhas, 1 pulado (eram 326 no fim da 8A);
+  - `scripts/testes-postgres.sh` (PostgreSQL 16.16 descartável): 376/0/1 em 2026-12-05, antes da V16 — rodar de novo na Fase 7;
+  - `npm test`: 219; `bash scripts/teste-scripts.sh`: 0 falhas.
+
+### Decisões (2026-12-04 e 2026-12-05)
+- Do usuário: corrigir tudo o que estava aberto; cliente na venda; servidor da loja ainda indefinido (o relatório cobre Linux com domínio e Windows em rede local); relatório de implantação em Markdown + PDF.
+- Minhas (corrigíveis), com o motivo na `AUDITORIA.md`: CSRF pelos cabeçalhos do navegador em vez de exigir `X-Requested-With` (#11); `ADMIN_PASSWORD` com aviso no log em vez de Docker secret (#30); valor do estoque sem paginação (#23); soma das conferências do caixa conferida no domínio (#60); fechamento cego como dissuasão (#62); sem `pg_trgm` (#22).
+
+### Pendências
+- Fase 6: `docs/manual-operador.md`, `docs/checklist-homologacao.md`, `docs/guia-implantacao.md` atualizado (sem Swagger no prod, usuários, HSTS, impressora e leitor, rede local Windows, `APP_FUSO`, origem cruzada) e `docs/relatorio-implantacao.md` + PDF.
+- Fase 7: suítes de novo (com a V16 no PostgreSQL), Docker (backup e restauração no `estoque-teste`), navegador, revisão final; merge e push só com confirmação.
+
 ## Próximo passo
-Lote 2 da auditoria (#36, #41, #43). Depois, etapa 8 (homologação): `docs/manual-operador.md` e `docs/checklist-homologacao.md`. Antes ou junto, rodar o "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5) e as cenas 9 e 11 com a impressora real, já no ambiente Docker.
+Fases 6 e 7 da etapa 8B (acima). Depois, com o cliente: "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5), impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.

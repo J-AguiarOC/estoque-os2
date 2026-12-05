@@ -41,7 +41,9 @@ services:
       FLYWAY_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
       # só vale na primeira subida (banco sem usuários); depois, apague do .env (o app avisa no log)
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      TZ: America/Sao_Paulo             # dia do caixa e dos relatórios no horário da loja
+      # dia do caixa e dos relatórios no horário da loja (config/FusoHorario); TZ igual, para os logs
+      APP_FUSO: ${APP_FUSO:-America/Sao_Paulo}
+      TZ: ${APP_FUSO:-America/Sao_Paulo}
     expose:
       - "8080"                          # sem porta publicada: o acesso é só pelo proxy HTTPS
     healthcheck:

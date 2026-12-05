@@ -4,6 +4,8 @@ Revisão estática (somente leitura) de `src/main`, `src/test`, migrações, `ap
 
 **Situação (2026-12-01, após a etapa 2):** nenhum item de gravidade alta em aberto (o #1 foi resolvido). #16 resolvido; #13 e #21 parciais. Os demais itens médios e baixos continuam abertos.
 
+**Situação atual (2026-12-05, fim da etapa 8B):** nenhum item aberto (#1 a #65). #11, #23, #30, #60 e #62 foram resolvidos de outra forma ou com decisão registrada. Ver [Etapa 8B](#etapa-8b--fechamento-2026-12-05-branch-etapa8finalizacao). O histórico abaixo fica como estava em cada data.
+
 **Revalidação (2026-12-03, commit `e6970c6`, fim da etapa 7):** a situação atual de cada item está na seção [Revalidação](#revalidação-2026-12-03) abaixo da tabela. Itens novos (código das etapas 3–7) começam no #36. Auditoria delta: revalidação dos itens antigos, varredura automática, `/code-review high` em venda e devolução, 3 lotes de revisão (caixa, segurança e front; clientes e comprovantes; relatórios e infraestrutura) e verificação dos achados médios e altos com leitura de código e testes-probe. Nenhum achado alto sobreviveu à verificação.
 
 ### Bloqueia a homologação (etapa 8)
@@ -113,6 +115,60 @@ Linha de base no commit `e6970c6`: `mvn test` com 285 testes, 0 falhas e 1 pulad
 **Resumo (2026-12-03):** 3 resolvidos (#1, #16, #20), 5 parciais (#7, #8, #11, #13, #21) e 27 abertos. Bloqueiam a homologação por serem de configuração de produção: #10, #26, #27, #31 e #32 (correções de uma linha cada), além de #9 (fuso, que afeta o caixa e os relatórios de vendas).
 
 **Etapa 8A (2026-12-04, branch `etapa8/os-usuarios-auditoria`):** resolvidos #2, #3, #5, #8, #13, #14, #15, #17, #24, #33 e #35. `mvn test`: 326 testes (0 falhas, 1 pulado); `npm test`: 195.
+
+## Etapa 8B — fechamento (2026-12-05, branch `etapa8/finalizacao`)
+
+Todos os itens que estavam abertos ou parciais foram tratados. Cada correção de regra teve teste vermelho antes. Onde a correção sugerida não foi seguida ao pé da letra, a coluna "Prova" diz o que foi decidido e por quê.
+
+| # | Situação | Commit | Prova |
+|---|---|---|---|
+| 4 | Resolvido | `184c3a9` | teste de concorrência com contagem exata e exceção específica; o mutante sem trava falha |
+| 6 | Resolvido | `abffd5f` | `scripts/testes-postgres.sh` roda a suíte inteira num PostgreSQL 16.16 descartável (mesmo digest do compose): 376 testes, 0 falhas, 1 pulado (2026-12-05) |
+| 7 | Resolvido | `4287f72` | `MatrizPermissoesIntegrationTest`: 62 rotas × 4 perfis com usuários reais, usuário inativo → 401, e falha se uma rota nova ficar fora da matriz |
+| 9 | Resolvido (fora do Docker) | `d940fa8` | `config/FusoHorario`: `app.fuso` (`APP_FUSO`), padrão `America/Sao_Paulo`, não mais o fuso da máquina |
+| 11 | Resolvido (outra forma) | `65e78f5` | `OrigemCruzadaFilter`: escrita com `Sec-Fetch-Site` de outro site (ou `Origin` de outro host) → 403. Exigir `X-Requested-With` quebraria curl, `dados-demo.sh` e Swagger; os cabeçalhos do navegador são a defesa recomendada pela OWASP (`OrigemCruzadaIntegrationTest`) |
+| 12 | Resolvido | `abffd5f` | app com usuário próprio (`DB_APP_USER`, só DML), Flyway e backup com o dono; conferido no Docker: `CREATE` e `DROP` recusados ao app |
+| 18 | Resolvido | `184c3a9` | `EstoqueService.aplicar` recusa produto não travado (`LockModeType` no `EntityManager`) |
+| 19 | Resolvido | `3db7e53` | mensagem por restrição violada no `ApiExceptionHandler` (documento, SKU, código de barras...) |
+| 21 | Resolvido | `184c3a9` | V13: login de quem fez em cada movimentação; aparece no kardex |
+| 22 | Resolvido | `184c3a9` | `Like.literal` + `escape '!'` na busca de produto. Sem índice `pg_trgm` (exige extensão de superusuário, conflita com o #12; o volume de uma loja é pequeno) |
+| 23 | Resolvido (decisão) | `d1e7cbd` | baixo estoque e valor do estoque por projeção somada no banco, sem carregar entidades. Sem paginação: a tela e o CSV mostram a lista inteira e o total precisa bater com ela |
+| 25 | Resolvido | `d1e7cbd` | Curva ABC com janela de até 366 dias e anos de 2000 a 2999 |
+| 28 | Resolvido | `abffd5f` | imagens com versão e digest fixos no compose e nos Dockerfiles |
+| 29 | Resolvido | `abffd5f` | `mem_limit`, `read_only` onde dá, `no-new-privileges`, `cap_drop: ALL` |
+| 30 | Resolvido (outra forma) | `abffd5f` | aviso no log enquanto `ADMIN_PASSWORD` ficar no ambiente depois do primeiro usuário, e passo no guia para apagar. Docker secret não protege mais: quem lê o ambiente do container já tem acesso de root ao Docker |
+| 34 | Resolvido | `184c3a9` | `Clock` fixo no teste |
+| 36 | Resolvido | `63c9598` | Spring Boot 3.5.16 e springdoc 2.8.17 |
+| 40 | Resolvido | `ace221e` | total acima de NUMERIC(14,2) → 422 no domínio (`VendaTest`) |
+| 41 | Resolvido | `ed71e09` | documento mascarado para CAIXA e VENDAS; busca com 3+ caracteres, documento só inteiro, até 50 por página; só o ADMIN busca pelo começo do documento |
+| 43 | Resolvido | `af3ce58` | sessão do navegador: 30 min sem uso ou 12 h no máximo; F5 não renova (`sessao.test.ts`) |
+| 46 | Resolvido | `d1e7cbd` | teste de conciliação: relatório por forma = esperado dos caixas, com devolução depois da venda; roda também no PostgreSQL (#6) |
+| 47 | Resolvido | `d1e7cbd` | com filtro de operador, o reembolso vai para o caixa da devolução, como no fechamento |
+| 48 | Resolvido | `d1e7cbd`, `ee63269` | relatórios de vendas: até 366 dias, anos 2000–2999 (400). A mesma regra de ano passou para as listas de OS, vendas e auditoria (#64) |
+| 49 | Resolvido | `d1e7cbd` | V14: índices em `devolucoes.data_hora` e `caixas.data_fechamento` |
+| 50 | Resolvido | `d1e7cbd` | ticket médio e contagem sem vendas canceladas |
+| 51 | Resolvido | `ace221e` | `contagens: [null]` → 400 |
+| 52 | Resolvido | `90f238f` | `lerDinheiro("0.500")` = 0,50 (`dinheiro.test.ts`) |
+| 53 | Resolvido | `90f238f` | prazo de 30 s nas chamadas; 200 sem JSON vira `ErroApi` |
+| 54 | Resolvido | `abffd5f` | HSTS por variável (`HSTS_MAX_AGE`, 0 na rede local), `nosniff` em tudo, `/api` e `/actuator*` não caem no `index.html`; HSTS duplicado no `/api` corrigido com `defer` |
+| 55 | Resolvido | `abffd5f` | `.dockerignore` com `**/.env` e `**/.env.*` |
+| 56 | Resolvido | `abffd5f` | `backup.sh` e `restaurar.sh` leem o `.env` sem executá-lo; senha com `;`, `$( )` e espaço coberta em `teste-scripts.sh` |
+| 57 | Resolvido | `3db7e53` | corrida de documento com mensagem clara; documento de inativo avisa que ele existe e como reativar; alteração e status de cliente na auditoria |
+| 58 | Resolvido | `3db7e53` | `Documento.semPontuacao` só converte a-z; `ı`/`ſ` recusados |
+| 59 | Resolvido | `0aeed57` | CSP do cupom com `sandbox` e `frame-ancestors 'none'`, `nosniff` explícito |
+| 60 | Resolvido (parte no domínio) | `ace221e` | V15: `CHECK` da diferença por conferência e de `fechado_por` no estado FECHADO. A soma das conferências = totais do caixa fica no domínio: `CHECK` não cruza tabelas e gatilho não é portável entre H2 e PostgreSQL |
+| 61 | Resolvido | `ace221e` | sangria concorrente (1 sucesso + 1 422; mutante sem trava falha), injeção de fórmula no `CsvTest`, escape do comprovante de fechamento |
+| 62 | Resolvido (decisão) | `ace221e` | a mensagem da sangria não mostra mais o valor em caixa. O CAIXA continua vendo as próprias vendas (precisa reimprimir), então o fechamento cego é dissuasão, não segredo; documentado |
+
+**Achados da revisão final da branch** (`/code-review high` de `main..HEAD`, 2026-12-05), confirmados com teste vermelho e corrigidos em `ee63269`:
+
+| # | Item | Gravidade | Correção |
+|---|---|---|---|
+| 63 | Alterar nome ou e-mail de cliente (ou nome de usuário) com mais de 100 caracteres dava 409 e desfazia a alteração: a auditoria guardava os valores em `VARCHAR(100)`, e os campos aceitam 120. | Média | V16 alarga `valor_anterior`/`valor_novo` para 255 |
+| 64 | `ate=+999999999-12-31` nas listas de OS, vendas e auditoria dava 500 (`plusDays(1)`), a mesma falha do #48 fora dos relatórios. | Baixa | `Periodos.doFiltro` nas três listas (`FiltroDatasIntegrationTest`) |
+| 65 | A busca de cliente pelo começo do documento (ADMIN) tratava `%` e `_` como curinga. | Baixa | `Like.literal` + `escape '!'` |
+
+Também na revisão, sem efeito para o usuário: a alteração de OS travava os produtos duas vezes (agora uma) e `OrdemServico.precoAtualDe` não tinha uso (removido).
 
 ## Itens novos (etapas 3–7)
 
