@@ -8,8 +8,9 @@ set -euo pipefail
 umask 077                              # o dump tem hashes de senha e todos os dados: só o dono lê
 cd "$(dirname "$0")/.."
 
+# O .env não é carregado como shell (AUDITORIA #56): uma senha com $, aspas ou ; quebraria o script ou
+# viraria comando. O compose lê o arquivo; o usuário do banco vem do ambiente do container.
 ENV_FILE="${ENV_FILE:-.env}"
-set -a; . "$ENV_FILE"; set +a          # carrega DB_USER e demais variáveis
 
 DEST="${BACKUP_DIR:-/backup}"
 mkdir -p "$DEST"
@@ -18,7 +19,7 @@ ARQUIVO="$DEST/estoque_$(date +%F_%H%M%S).sql.gz"
 # Grava num arquivo temporário e só renomeia se o dump terminou e o gzip está íntegro:
 # um backup que falhou no meio nunca fica com cara de backup bom.
 trap 'rm -f "$ARQUIVO.parcial"' EXIT
-docker compose --env-file "$ENV_FILE" exec -T db pg_dump -U "$DB_USER" --no-owner estoque \
+docker compose --env-file "$ENV_FILE" exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" --no-owner estoque' \
   | gzip > "$ARQUIVO.parcial"
 gzip -t "$ARQUIVO.parcial"
 mv "$ARQUIVO.parcial" "$ARQUIVO"

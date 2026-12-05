@@ -21,8 +21,10 @@ CONCLUIDO=""
 trap 'rm -f "$COPIA"; [ -z "$AVISAR" ] || [ -n "$CONCLUIDO" ] || falhou' EXIT
 cp "$ARQUIVO" "$COPIA"
 
+# O .env não é carregado como shell (AUDITORIA #56): uma senha com $, aspas ou ; quebraria o script ou
+# viraria comando. O compose lê o arquivo; o usuário do banco vem do ambiente do container.
 ENV_FILE="${ENV_FILE:-.env}"
-set -a; . "$ENV_FILE"; set +a
+export ENV_FILE
 dc() { docker compose --env-file "$ENV_FILE" "$@"; }
 
 if [ "${CONFIRMAR:-}" != "sim" ]; then
@@ -31,7 +33,7 @@ if [ "${CONFIRMAR:-}" != "sim" ]; then
   [ "$resposta" = "RESTAURAR" ] || { echo "Cancelado."; exit 1; }
 fi
 
-echo "1/5 Backup de segurança do estado atual"
+echo "1/6 Backup de segurança do estado atual"
 # SEM_LIMPEZA: a retenção de 14 dias apagaria o arquivo a restaurar, se ele for antigo
 SAIDA_BACKUP=$(SEM_LIMPEZA=1 bash ./scripts/backup.sh)
 echo "$SAIDA_BACKUP"
@@ -45,18 +47,20 @@ falhou() {
 SEGURANCA=$(sed -n 's/^Backup gerado: \(.*\) ([^)]*)$/\1/p' <<<"$SAIDA_BACKUP")
 AVISAR=1 # daqui em diante, qualquer saída sem CONCLUIDO avisa (ver o trap EXIT acima)
 
-echo "2/5 Parando a aplicação (ninguém grava durante a restauração)"
+echo "2/6 Parando a aplicação (ninguém grava durante a restauração)"
 dc stop app
 
-echo "3/5 Recriando o banco vazio"
-dc exec -T db psql -U "$DB_USER" -d postgres -v ON_ERROR_STOP=1 -q \
-  -c 'DROP DATABASE IF EXISTS estoque WITH (FORCE)' \
-  -c 'CREATE DATABASE estoque'
+echo "3/6 Recriando o banco vazio"
+dc exec -T db sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -q \
+  -c "DROP DATABASE IF EXISTS estoque WITH (FORCE)" -c "CREATE DATABASE estoque"'
 
-echo "4/5 Carregando o backup (numa transação: ou entra inteiro, ou nada)"
-gunzip -c "$COPIA" | dc exec -T db psql -U "$DB_USER" -d estoque -v ON_ERROR_STOP=1 -q --single-transaction > /dev/null
+echo "4/6 Carregando o backup (numa transação: ou entra inteiro, ou nada)"
+gunzip -c "$COPIA" | dc exec -T db sh -c 'psql -U "$POSTGRES_USER" -d estoque -v ON_ERROR_STOP=1 -q --single-transaction' > /dev/null
 
-echo "5/5 Subindo a aplicação"
+echo "5/6 Permissões do usuário da aplicação (o backup pode ser de antes dele)"
+bash ./scripts/usuario-app.sh
+
+echo "6/6 Subindo a aplicação"
 dc up -d --wait app
 
 CONCLUIDO=1

@@ -1,2 +1,4 @@
 # Scripts de shell sempre com LF: com CRLF o bash falha com "$'\r': command not found".
 *.sh text eol=lf
+# Montados no container do banco (Linux): com CRLF, o psql não reconhece os comandos de barra (gexec, if).
+docker/** text eol=lf

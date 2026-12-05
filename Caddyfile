@@ -1,14 +1,28 @@
-# Com um domínio real, o Caddy obtém o certificado HTTPS automaticamente (portas 80 e 443 liberadas).
-# Com "localhost" (testes), usa certificado interno: o navegador mostrará aviso até a CA ser confiada.
+# DOMAIN no .env: o domínio público, o nome ou o IP do servidor na rede local, ou localhost (teste).
+# CADDY_TLS no .env: "internal" = certificado próprio do Caddy (rede local e teste; instale a CA dele nos
+# terminais, ver docs/guia-implantacao.md); com domínio público, o e-mail para a Let's Encrypt (portas 80
+# e 443 liberadas na internet).
 #
 # A API vai para o Spring (app:8080); todo o resto é a interface web, servida de /srv
 # (o "dist/" do frontend, copiado para a imagem pelo Dockerfile.proxy).
 {$DOMAIN:localhost} {
+	tls {$CADDY_TLS:internal}
 	encode zstd gzip
+
+	# Em todas as respostas (AUDITORIA #54). HSTS_MAX_AGE: 0 (padrão) na rede local e no teste;
+	# 31536000 só com domínio público e certificado válido (o navegador passa a recusar HTTP por 1 ano).
+	# defer: substitui o que o Spring manda (ele põe HSTS de 1 ano por conta própria); sem isso, o /api
+	# sairia com dois HSTS conflitantes e o navegador usaria o primeiro.
+	header {
+		defer
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:0}"
+		X-Content-Type-Options "nosniff"
+	}
 
 	# ---------- API ----------
 	# A API manda os próprios cabeçalhos (o comprovante tem CSP própria): nada é sobrescrito aqui.
-	@api path /api/* /actuator/health /swagger-ui* /v3/api-docs*
+	# /api e /actuator inteiros vão para o Spring (401/404 dele), nunca para o index.html da interface.
+	@api path /api /api/* /actuator /actuator/* /swagger-ui* /v3/api-docs*
 	handle @api {
 		reverse_proxy app:8080
 	}
@@ -30,7 +44,6 @@
 			# Só scripts da própria origem: um XSS não carrega script de fora nem roda script inline.
 			# style 'unsafe-inline': o React usa style= e o comprovante (iframe srcdoc) traz <style>.
 			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-			X-Content-Type-Options "nosniff"
 			Referrer-Policy "no-referrer"
 		}
 		try_files {path} /index.html

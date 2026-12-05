@@ -3,9 +3,10 @@ target
 .idea
 .vscode
 *.iml
-# segredos nunca entram no contexto do build
-.env
-.env.*
+# segredos nunca entram no contexto do build, em nenhuma pasta (AUDITORIA #55: um frontend/.env.local
+# levaria as VITE_* dele para o bundle público)
+**/.env
+**/.env.*
 # o frontend é instalado e compilado dentro da imagem (Dockerfile.proxy)
 frontend/node_modules
 frontend/dist

@@ -14,8 +14,10 @@ cp -r "$REPO/scripts" "$T/proj/"
 printf 'DB_USER=u\nDB_PASSWORD=p\n' > "$T/proj/.env"
 cat > "$T/bin/docker" <<'EOF'
 #!/usr/bin/env bash
+echo "$*" >> "${DOCKER_LOG:-/dev/null}"
 case "$*" in
   *pg_dump*) echo "-- dump falso" ;;
+  port*) echo "127.0.0.1:54321" ;;
   *"CREATE DATABASE"*) [ -n "${FALHAR_CREATE:-}" ] && exit 1 ;;
   *single-transaction*) cat > /dev/null; [ -n "${FALHAR_LOAD:-}" ] && exit 3 ;;
   *) cat > /dev/null ;;
@@ -73,6 +75,41 @@ if ! command -v python >/dev/null; then echo "pulado - JSON do usuário (sem pyt
 elif python -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if d["senha"]==sys.argv[2] else 1)' "$CORPO_USUARIO" "$SENHA" 2>/dev/null; then
   ok "corpo do usuário é JSON válido com a senha exata"
 else nok "corpo do usuário: $(cat "$CORPO_USUARIO" 2>/dev/null)"; fi
+
+# 5) #56: o .env não é executado como shell; senha com ;, $( ) e espaço não quebra nem roda nada
+#    (com ". .env", a linha abaixo roda o touch: é o que o compose NÃO faz com o mesmo arquivo)
+export DOCKER_LOG="$T/docker.log"
+: > "$DOCKER_LOG"
+printf '%s\n' 'DB_USER=u' "DB_PASSWORD=a;\$(touch $T/executou) b" 'DB_APP_USER=app' 'DB_APP_PASSWORD=q' > "$T/proj/.env"
+rm -f "$T"/bk/*
+SAIDA=$(bash "$T/proj/scripts/backup.sh" 2>&1); st=$?
+[ $st -eq 0 ] && ok "backup.sh com senha esquisita no .env termina" || nok "backup.sh com senha esquisita (exit $st): $SAIDA"
+[ -e "$T/executou" ] && nok "backup.sh executou código do .env" || ok "backup.sh não executa o .env"
+ARQ=$(ls "$T"/bk/estoque_*.sql.gz | head -1)
+SAIDA=$(bash "$T/proj/scripts/restaurar.sh" "$ARQ" 2>&1 < /dev/null); st=$?
+[ $st -eq 0 ] && ok "restaurar.sh com senha esquisita no .env termina" || nok "restaurar.sh com senha esquisita (exit $st): $SAIDA"
+[ -e "$T/executou" ] && nok "restaurar.sh executou código do .env" || ok "restaurar.sh não executa o .env"
+
+# 6) #12: depois de carregar o backup, a restauração devolve as permissões do usuário da aplicação
+grep -q "usuario-app.sql" "$DOCKER_LOG" && ok "restauração reaplica as permissões do usuário da aplicação"   || nok "restauração não reaplica as permissões: $(cat "$DOCKER_LOG")"
+
+# 7) #6: testes-postgres.sh usa a imagem do compose, passa porta e argumentos ao mvn e apaga o
+#    container mesmo quando os testes falham (o código de saída do mvn é o do script)
+cp "$REPO/docker-compose.yml" "$T/proj/"
+cat > "$T/bin/mvn" <<'EOF'
+#!/usr/bin/env bash
+printf '%s|%s\n' "$SPRING_DATASOURCE_URL" "$*" > "$MVN_LOG"
+exit "${FALHAR_MVN:-0}"
+EOF
+chmod +x "$T/bin/mvn"
+export MVN_LOG="$T/mvn.log"
+: > "$DOCKER_LOG"
+SAIDA=$(FALHAR_MVN=7 bash "$T/proj/scripts/testes-postgres.sh" -Dtest=AlgumTest 2>&1); st=$?
+[ $st -eq 7 ] && ok "testes-postgres.sh devolve o código do mvn" || nok "testes-postgres.sh (exit $st): $SAIDA"
+grep -q "^rm -f estoque-testes-pg-" "$DOCKER_LOG" && ok "container apagado mesmo com teste falhando" || nok "container não apagado: $(cat "$DOCKER_LOG")"
+IMG=$(sed -n 's/^ *image: *\(postgres:[^ ]*\).*/\1/p' "$REPO/docker-compose.yml" | head -n 1)
+grep -q "^run .*$IMG\$" "$DOCKER_LOG" && ok "usa a mesma imagem do compose" || nok "imagem diferente: $(grep '^run' "$DOCKER_LOG")"
+grep -q "127.0.0.1:54321/estoque_teste|test -Dtest=AlgumTest" "$MVN_LOG" && ok "mvn recebe a porta e os argumentos" || nok "mvn: $(cat "$MVN_LOG")"
 
 echo "falhas: $FALHAS"
 exit $FALHAS

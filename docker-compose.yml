@@ -1,20 +1,29 @@
 # Todas as variáveis vêm do arquivo .env. Se alguma obrigatória faltar, o compose se recusa a subir.
+# Imagens com versão e digest fixos (AUDITORIA #28): atualizar é uma decisão, não um acaso do build.
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       POSTGRES_DB: estoque
+      # dono do banco: migrações (Flyway), backup e restauração
       POSTGRES_USER: ${DB_USER:?Defina DB_USER no arquivo .env}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
+      # usuário da aplicação, só com leitura e escrita de dados (AUDITORIA #12): docker/postgres/usuario-app.sql
+      DB_APP_USER: ${DB_APP_USER:?Defina DB_APP_USER no arquivo .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD no arquivo .env}
       TZ: America/Sao_Paulo
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/usuario-app.sql:/etc/estoque/usuario-app.sql:ro
+      - ./docker/postgres/01-usuario-app.sh:/docker-entrypoint-initdb.d/01-usuario-app.sh:ro
     # sem porta publicada: o app usa a rede interna; manutenção com `docker compose exec db psql`
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d estoque"]
       interval: 5s
       timeout: 3s
       retries: 10
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
     restart: unless-stopped
 
   app:
@@ -25,8 +34,12 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:postgresql://db:5432/estoque
-      DB_USER: ${DB_USER:?Defina DB_USER no arquivo .env}
-      DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
+      DB_USER: ${DB_APP_USER:?Defina DB_APP_USER no arquivo .env}
+      DB_PASSWORD: ${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD no arquivo .env}
+      # o Flyway entra como dono para criar e alterar tabelas; o resto do app usa o usuário acima
+      FLYWAY_USER: ${DB_USER:?Defina DB_USER no arquivo .env}
+      FLYWAY_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
+      # só vale na primeira subida (banco sem usuários); depois, apague do .env (o app avisa no log)
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       TZ: America/Sao_Paulo             # dia do caixa e dos relatórios no horário da loja
     expose:
@@ -37,6 +50,13 @@ services:
       timeout: 3s
       retries: 10
       start_period: 30s
+    # endurecimento (AUDITORIA #29): disco só leitura (exceto /tmp), sem capacidades nem escalada
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g                       # a JVM usa até 75% (JAVA_OPTS no Dockerfile)
     restart: unless-stopped
 
   # HTTPS + interface web (frontend compilado na imagem) + proxy da API. Ver Dockerfile.proxy e Caddyfile.
@@ -53,9 +73,20 @@ services:
       - "443:443/udp"                   # HTTP/3
     environment:
       DOMAIN: ${DOMAIN:?Defina DOMAIN no arquivo .env (localhost só para teste)}
+      # "internal": certificado próprio do Caddy (rede local ou teste); com domínio público, o e-mail para a
+      # Let's Encrypt. HSTS só com domínio público e certificado válido.
+      CADDY_TLS: ${CADDY_TLS:-internal}
+      HSTS_MAX_AGE: ${HSTS_MAX_AGE:-0}
     volumes:
       - caddy_data:/data                # certificados: não apagar este volume
       - caddy_config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]         # portas 80 e 443
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
     restart: unless-stopped
 
 volumes:

@@ -64,6 +64,9 @@ spring:
     hikari:
       maximum-pool-size: 10
       connection-init-sql: SET lock_timeout = '5s'
+  flyway:                     # migrações com o dono do banco; o app usa o DB_USER, só com DML (AUDITORIA #12)
+    user: ${FLYWAY_USER:${DB_USER}}
+    password: ${FLYWAY_PASSWORD:${DB_PASSWORD}}
 
 springdoc:                    # Swagger só em dev: em produção não expõe o mapa da API
   api-docs:

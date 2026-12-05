@@ -42,6 +42,11 @@ public class AdminBootstrap implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (usuarios.count() > 0) {
+            if (senha != null && !senha.isBlank()) {
+                // AUDITORIA #30: a senha inicial não serve mais e fica visível no ambiente do container
+                log.warn("ADMIN_PASSWORD continua definido, mas só vale na primeira subida: apague o valor no "
+                        + ".env e rode \"docker compose up -d\" para tirá-lo do ambiente do container.");
+            }
             return;
         }
         if (senha == null || senha.length() < 8) {
