@@ -504,14 +504,16 @@ Fechar tudo o que estava aberto na auditoria, pôr o cliente na venda e preparar
   - `mvn test`: 381 testes, 0 falhas, 1 pulado (eram 326 no fim da 8A);
   - `scripts/testes-postgres.sh` (PostgreSQL 16.16 descartável): 376/0/1 em 2026-12-05, antes da V16 — rodar de novo na Fase 7;
   - `npm test`: 219; `bash scripts/teste-scripts.sh`: 0 falhas.
+- **Fase 6 (documentos):** `301e5e6` — `docs/manual-operador.md`, `docs/checklist-homologacao.md`, `docs/guia-implantacao.md` reescrito (dois usuários do banco, modo domínio × rede local, servidor Windows, terminais, impressora e leitor) e `docs/relatorio-implantacao.md` + `.pdf`. Achado: o cupom não traz nome nem CNPJ da loja; ficou como decisão a tomar com o cliente.
+- **Fase 7 (verificação), parte 1 (2026-12-05):** `scripts/testes-postgres.sh` com a V16: 381 testes, 0 falhas, 1 pulado no PostgreSQL 16.16; `npm run build` ok. Docker, navegador e fechamento ficaram para a próxima sessão (pouca memória livre na máquina).
 
 ### Decisões (2026-12-04 e 2026-12-05)
 - Do usuário: corrigir tudo o que estava aberto; cliente na venda; servidor da loja ainda indefinido (o relatório cobre Linux com domínio e Windows em rede local); relatório de implantação em Markdown + PDF.
 - Minhas (corrigíveis), com o motivo na `AUDITORIA.md`: CSRF pelos cabeçalhos do navegador em vez de exigir `X-Requested-With` (#11); `ADMIN_PASSWORD` com aviso no log em vez de Docker secret (#30); valor do estoque sem paginação (#23); soma das conferências do caixa conferida no domínio (#60); fechamento cego como dissuasão (#62); sem `pg_trgm` (#22).
 
 ### Pendências
-- Fase 6: `docs/manual-operador.md`, `docs/checklist-homologacao.md`, `docs/guia-implantacao.md` atualizado (sem Swagger no prod, usuários, HSTS, impressora e leitor, rede local Windows, `APP_FUSO`, origem cruzada) e `docs/relatorio-implantacao.md` + PDF.
-- Fase 7: suítes de novo (com a V16 no PostgreSQL), Docker (backup e restauração no `estoque-teste`), navegador, revisão final; merge e push só com confirmação.
+- Fase 7: Docker no projeto `estoque-teste` (app sem superusuário, aviso do `ADMIN_PASSWORD`, backup e a restauração de 6 passos, que ainda não rodou com o usuário da aplicação), navegador, revisão final; merge e push só com confirmação.
+- Modo servidor Windows do guia escrito sem teste num servidor de loja.
 
 ## Próximo passo
-Fases 6 e 7 da etapa 8B (acima). Depois, com o cliente: "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5), impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.
+Fase 7 da etapa 8B (acima). Depois, com o cliente: "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5), impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.
