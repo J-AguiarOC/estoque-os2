@@ -1,5 +1,5 @@
 import { api } from './cliente';
-import type { Movimentacao, MovimentacaoRequest, Pagina, Produto, ProdutoRequest } from './tipos';
+import type { ImportacaoProdutos, Movimentacao, MovimentacaoRequest, Pagina, Produto, ProdutoRequest } from './tipos';
 
 /** Produto ativo com o código de barras (leitor). 404 se não houver. */
 export function produtoPorCodigo(codigo: string): Promise<Produto> {
@@ -49,4 +49,9 @@ export function movimentar(id: number, req: MovimentacaoRequest): Promise<Movime
 export function historicoProduto(id: number, pagina: number, tamanho = 15): Promise<Pagina<Movimentacao>> {
   const params = new URLSearchParams({ page: String(pagina), size: String(tamanho) });
   return api.get<Pagina<Movimentacao>>(`/api/produtos/${id}/movimentacoes?${params}`);
+}
+
+/** Planilha CSV de produtos novos. simular=true só confere; sem simulação é tudo ou nada. */
+export function importarProdutos(arquivo: Blob, simular: boolean): Promise<ImportacaoProdutos> {
+  return api.enviarArquivo<ImportacaoProdutos>(`/api/produtos/importacao?simular=${simular}`, arquivo);
 }

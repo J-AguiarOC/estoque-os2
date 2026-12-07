@@ -529,5 +529,13 @@ Fechar tudo o que estava aberto na auditoria, pôr o cliente na venda e preparar
 - Merge na `main` e push: só com confirmação.
 - Modo servidor Windows do guia escrito sem teste num servidor de loja.
 
+### Importação de produtos por planilha (2026-12-07)
+- Pedido: carga de produtos (código de barras, preço, estoque inicial) por planilha, pendente da implantação.
+- Decisão do usuário: só cria produtos novos; SKU já cadastrado é erro da linha.
+- Backend: `POST /api/produtos/importacao?simular=true|false` (ADMIN, ESTOQUE), `util/CsvLeitor`, `service/PlanilhaProdutos`, `ImportacaoProdutoService`, `dto/ImportacaoProdutosResponse`. Sem migração e sem dependência nova.
+- Frontend: botão **Importar planilha** em Produtos (`ImportacaoDialogo`, lógica em `importacao.ts`): baixar modelo, conferir, importar.
+- Testes: `mvn test` 402, 0 falhas, 1 pulado (eram 381); `npm test` 226 (eram 219); `npm run build` ok. Não rodado no PostgreSQL (`scripts/testes-postgres.sh`) nem no Docker.
+- Manual do operador: seção 9.
+
 ## Próximo passo
 Etapa 8B concluída. Falta o merge na `main`. Depois, com o cliente: "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5), impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.

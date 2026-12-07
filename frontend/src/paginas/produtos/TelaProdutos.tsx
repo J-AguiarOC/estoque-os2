@@ -12,12 +12,14 @@ import { formatarDinheiro, paraCentavos } from '../../util/dinheiro';
 import { formatarQuantidade, paraMilesimos } from '../../util/quantidade';
 import { FormProdutoDialogo } from './FormProdutoDialogo';
 import { HistoricoDialogo } from './HistoricoDialogo';
+import { ImportacaoDialogo } from './ImportacaoDialogo';
 import { MovimentoDialogo } from './MovimentoDialogo';
 
 type Aberto =
   | { tipo: 'form'; produto?: Produto }
   | { tipo: 'movimento'; produto: Produto }
   | { tipo: 'historico'; produto: Produto }
+  | { tipo: 'importacao' }
   | null;
 
 /**
@@ -68,9 +70,14 @@ export function TelaProdutos() {
       <div className="cabecalho">
         <h1>Produtos</h1>
         {editor && (
-          <button type="button" onClick={() => setAberto({ tipo: 'form' })}>
-            Novo produto
-          </button>
+          <div className="acoes">
+            <button type="button" className="secundario" onClick={() => setAberto({ tipo: 'importacao' })}>
+              Importar planilha
+            </button>
+            <button type="button" onClick={() => setAberto({ tipo: 'form' })}>
+              Novo produto
+            </button>
+          </div>
         )}
       </div>
 
@@ -182,6 +189,12 @@ export function TelaProdutos() {
               `${m.tipo === 'ENTRADA' ? 'Entrada' : 'Saída'} de ${qtd(aberto.produto, m.quantidade)} em ${aberto.produto.sku}. Saldo: ${qtd(aberto.produto, m.saldoApos)}.`,
             )
           }
+        />
+      )}
+      {aberto?.tipo === 'importacao' && (
+        <ImportacaoDialogo
+          aoFechar={() => setAberto(null)}
+          aoImportar={(n) => concluir(`${n.toLocaleString('pt-BR')} ${n === 1 ? 'produto importado' : 'produtos importados'}.`)}
         />
       )}
       {aberto?.tipo === 'historico' && <HistoricoDialogo produto={aberto.produto} aoFechar={() => setAberto(null)} />}

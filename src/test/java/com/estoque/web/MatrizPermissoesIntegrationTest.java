@@ -117,6 +117,7 @@ class MatrizPermissoesIntegrationTest extends IntegrationTestBase {
             new Rota("DELETE", "/api/produtos/999999", ESTOQUISTAS),
             new Rota("POST", "/api/produtos/999999/reativar", ESTOQUISTAS),
             new Rota("POST", "/api/produtos/999999/movimentacoes", ESTOQUISTAS),
+            new Rota("POST", "/api/produtos/importacao", ESTOQUISTAS),
             // ordens de serviço: ESTOQUE consulta e finaliza (baixa as peças), mas não cria nem altera
             new Rota("GET", "/api/ordens-servico", VEEM_OS),
             new Rota("GET", "/api/ordens-servico/999999", VEEM_OS),

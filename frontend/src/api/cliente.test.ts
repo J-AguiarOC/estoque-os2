@@ -130,4 +130,16 @@ describe('api', () => {
     await expect(api.get('/api/produtos')).rejects.toMatchObject({ status: 401 });
     expect(perdeu).toHaveBeenCalledOnce();
   });
+
+  it('enviarArquivo manda o arquivo cru como text/csv', async () => {
+    const fetch = vi.fn().mockResolvedValue(resposta(200, { linhas: 1 }, 'application/json'));
+    vi.stubGlobal('fetch', fetch);
+    const arquivo = new Blob(['sku;nome;preco_venda\n'], { type: 'text/csv' });
+
+    await expect(api.enviarArquivo('/api/produtos/importacao', arquivo)).resolves.toEqual({ linhas: 1 });
+    const init = fetch.mock.calls[0]![1] as RequestInit;
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(arquivo);
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('text/csv');
+  });
 });

@@ -68,6 +68,8 @@ export function cabecalhoBasic({ login, senha }: Credenciais): string {
 
 interface Opcoes {
   corpo?: unknown;
+  /** Arquivo enviado como corpo cru (ex.: CSV da importação), no lugar do JSON. */
+  arquivo?: Blob;
   cabecalhos?: Record<string, string>;
   /** Usa estas credenciais em vez das da sessão (tela de login). */
   credenciais?: Credenciais;
@@ -83,6 +85,7 @@ async function enviar(metodo: string, caminho: string, opcoes: Opcoes, aceita: s
   };
   if (cred) headers.Authorization = cabecalhoBasic(cred);
   if (opcoes.corpo !== undefined) headers['Content-Type'] = 'application/json';
+  if (opcoes.arquivo !== undefined) headers['Content-Type'] = 'text/csv';
 
   const controle = new AbortController();
   const prazo = setTimeout(() => controle.abort(), PRAZO_MS);
@@ -91,7 +94,7 @@ async function enviar(metodo: string, caminho: string, opcoes: Opcoes, aceita: s
     resposta = await fetch(caminho, {
       method: metodo,
       headers,
-      body: opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo),
+      body: opcoes.arquivo ?? (opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo)),
       cache: 'no-store',
       signal: controle.signal,
     });
@@ -140,6 +143,8 @@ export const api = {
   put: <T>(caminho: string, corpo?: unknown, opcoes?: Opcoes) => json<T>('PUT', caminho, { ...opcoes, corpo }),
   patch: <T>(caminho: string, corpo?: unknown, opcoes?: Opcoes) => json<T>('PATCH', caminho, { ...opcoes, corpo }),
   delete: <T>(caminho: string, opcoes?: Opcoes) => json<T>('DELETE', caminho, opcoes),
+  /** POST com um arquivo como corpo (text/csv); a resposta é JSON. */
+  enviarArquivo: <T>(caminho: string, arquivo: Blob) => json<T>('POST', caminho, { arquivo }),
 
   /** HTML do comprovante: a URL exige o Basic, então não dá para só abrir numa janela. */
   async texto(caminho: string): Promise<string> {

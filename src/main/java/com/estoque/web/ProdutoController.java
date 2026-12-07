@@ -1,12 +1,16 @@
 package com.estoque.web;
 
+import com.estoque.dto.ImportacaoProdutosResponse;
 import com.estoque.dto.MovimentacaoRequest;
 import com.estoque.dto.MovimentacaoResponse;
 import com.estoque.dto.ProdutoRequest;
 import com.estoque.dto.ProdutoResponse;
+import com.estoque.exception.BusinessException;
 import com.estoque.service.EstoqueService;
+import com.estoque.service.ImportacaoProdutoService;
 import com.estoque.service.ProdutoService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +31,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.util.Set;
 
@@ -37,10 +43,12 @@ public class ProdutoController {
 
     private final ProdutoService produtos;
     private final EstoqueService estoque;
+    private final ImportacaoProdutoService importacao;
 
-    public ProdutoController(ProdutoService produtos, EstoqueService estoque) {
+    public ProdutoController(ProdutoService produtos, EstoqueService estoque, ImportacaoProdutoService importacao) {
         this.produtos = produtos;
         this.estoque = estoque;
+        this.importacao = importacao;
     }
 
     @PostMapping
@@ -65,6 +73,25 @@ public class ProdutoController {
     public ProdutoResponse buscarPorCodigoBarras(@PathVariable String codigo) {
         return produtos.buscarPorCodigoBarras(codigo);
     }
+
+    /**
+     * Carga de produtos novos por planilha CSV (corpo = o arquivo, até 2 MB). {@code simular=true} só confere e
+     * não grava. Sem simulação é tudo ou nada: com erro em qualquer linha, nada entra (resposta 200 com os erros).
+     */
+    @PostMapping(path = "/importacao", consumes = {"text/csv", "text/plain", "application/octet-stream"})
+    public ImportacaoProdutosResponse importar(@RequestParam(defaultValue = "true") boolean simular,
+                                               HttpServletRequest request) throws IOException {
+        byte[] arquivo;
+        try (InputStream in = request.getInputStream()) {
+            arquivo = in.readNBytes(TAMANHO_MAXIMO_IMPORTACAO + 1);
+        }
+        if (arquivo.length > TAMANHO_MAXIMO_IMPORTACAO) {
+            throw new BusinessException("O arquivo passa de 2 MB. Divida a planilha em partes.");
+        }
+        return importacao.importar(arquivo, simular);
+    }
+
+    static final int TAMANHO_MAXIMO_IMPORTACAO = 2 * 1024 * 1024;
 
     @GetMapping("/{id}")
     public ProdutoResponse buscar(@PathVariable Long id) {

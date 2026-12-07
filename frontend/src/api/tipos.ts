@@ -59,6 +59,27 @@ export interface Produto {
   ativo: boolean;
 }
 
+/** ImportacaoProdutosResponse: com erros nada é gravado; importados > 0 só sem simulação e sem erros */
+export interface ImportacaoProdutos {
+  simulacao: boolean;
+  linhas: number;
+  validas: number;
+  importados: number;
+  colunasIgnoradas: string[];
+  totalErros: number;
+  /** linha do arquivo, contando o cabeçalho como 1 */
+  erros: { linha: number; mensagem: string }[];
+  previa: {
+    linha: number;
+    sku: string;
+    nome: string;
+    codigoBarras: string | null;
+    precoVenda: number;
+    unidade: UnidadeMedida;
+    estoqueInicial: number;
+  }[];
+}
+
 /** ProdutoRequest: estoque não entra (só muda por movimentação); codigoBarras "" remove o atual */
 export interface ProdutoRequest {
   sku: string;
