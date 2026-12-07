@@ -163,7 +163,8 @@ public final class PlanilhaProdutos {
 
     /**
      * Número no formato da planilha: {@code 12,50}, {@code 1.234,56}, {@code R$ 12,50}, {@code 12.5}.
-     * Com vírgula, ela é o decimal e os pontos são milhar; sem vírgula, um ponto só é o decimal e vários são milhar.
+     * Com vírgula, ela é o decimal e os pontos são milhar. Sem vírgula, um ponto é o decimal ({@code 12.5},
+     * {@code 0.250}), a não ser seguido de três dígitos ({@code 1.000} é mil, como o Excel grava), e vários são milhar.
      * Notação científica ({@code 7,89E+12}) é recusada.
      */
     static BigDecimal numero(String valor) {
@@ -176,7 +177,7 @@ public final class PlanilhaProdutos {
                 throw new NumberFormatException(valor);
             }
             v = v.replace(".", "").replace(',', '.');
-        } else if (v.indexOf('.') != v.lastIndexOf('.')) {
+        } else if (v.indexOf('.') != v.lastIndexOf('.') || v.matches("-?[1-9]\\d{0,2}\\.\\d{3}")) {
             v = v.replace(".", "");
         }
         return new BigDecimal(v);

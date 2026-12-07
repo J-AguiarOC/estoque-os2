@@ -59,6 +59,14 @@ class PlanilhaProdutosTest {
         }
     }
 
+    /** O Excel pt-BR grava "1.000" numa célula com separador de milhar: é mil, não um (mesma regra da tela). */
+    @Test
+    void pontoSeguidoDeTresDigitosEhMilhar() {
+        assertThat(PlanilhaProdutos.numero("1.000")).isEqualByComparingTo("1000");
+        assertThat(PlanilhaProdutos.numero("R$ 12.500")).isEqualByComparingTo("12500");
+        assertThat(PlanilhaProdutos.numero("0.250")).isEqualByComparingTo("0.25");
+    }
+
     @Test
     void errosPorLinhaComONumeroDaLinhaDoArquivo() {
         Leitura l = ler("sku;nome;preco_venda;codigo_barras;unidade;estoque_inicial\n"
