@@ -39,6 +39,7 @@ import java.util.TreeMap;
 public class ImportacaoProdutoService {
 
     static final String OBSERVACAO = "Importação de planilha";
+    private static final int LOTE = 100;
 
     private final ProdutoService produtoService;
     private final ProdutoRepository produtos;
@@ -141,19 +142,34 @@ public class ImportacaoProdutoService {
      */
     private void gravar(List<Linha> linhas) {
         Map<Long, BigDecimal> entradas = new TreeMap<>();
+        int feitas = 0;
         for (Linha l : linhas) {
             Long id = produtoService.criar(l.produto()).id();
             if (l.estoqueInicial().signum() > 0) {
                 entradas.put(id, l.estoqueInicial());
             }
+            esvaziarACadaLote(++feitas);
         }
         em.flush();
         em.clear();
-        entradas.forEach((id, quantidade) -> {
-            Produto p = produtos.findByIdForUpdate(id).orElseThrow();
-            estoque.aplicar(p, TipoMovimentacao.ENTRADA, quantidade, p.getPrecoCusto(),
+        feitas = 0;
+        for (Map.Entry<Long, BigDecimal> entrada : entradas.entrySet()) {
+            Produto p = produtos.findByIdForUpdate(entrada.getKey()).orElseThrow();
+            estoque.aplicar(p, TipoMovimentacao.ENTRADA, entrada.getValue(), p.getPrecoCusto(),
                     OrigemMovimentacao.MANUAL, null, OBSERVACAO);
-        });
+            esvaziarACadaLote(++feitas);
+        }
+    }
+
+    /**
+     * Sem isto, cada consulta revisa tudo o que já foi criado e o tempo cresce com o quadrado das linhas.
+     * As travas no banco valem até o fim da transação, com o contexto vazio ou não.
+     */
+    private void esvaziarACadaLote(int feitas) {
+        if (feitas % LOTE == 0) {
+            em.flush();
+            em.clear();
+        }
     }
 
     private static Previa previa(Linha l) {

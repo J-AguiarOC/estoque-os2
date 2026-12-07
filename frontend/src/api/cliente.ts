@@ -32,6 +32,9 @@ export class ErroApi extends Error {
  */
 export const PRAZO_MS = 30_000;
 
+/** Envio de arquivo (importação): gravar 5.000 produtos leva cerca de 1 minuto no servidor. */
+const PRAZO_ARQUIVO_MS = 5 * 60_000;
+
 const SEM_RESPOSTA_NO_PRAZO =
   'O servidor não respondeu a tempo. Confira a rede e tente de novo: uma venda repetida não é registrada duas vezes.';
 const RESPOSTA_INESPERADA =
@@ -88,7 +91,7 @@ async function enviar(metodo: string, caminho: string, opcoes: Opcoes, aceita: s
   if (opcoes.arquivo !== undefined) headers['Content-Type'] = 'text/csv';
 
   const controle = new AbortController();
-  const prazo = setTimeout(() => controle.abort(), PRAZO_MS);
+  const prazo = setTimeout(() => controle.abort(), opcoes.arquivo ? PRAZO_ARQUIVO_MS : PRAZO_MS);
   let resposta: Response;
   try {
     resposta = await fetch(caminho, {

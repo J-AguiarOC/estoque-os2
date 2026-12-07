@@ -88,6 +88,27 @@ describe('api', () => {
     }
   });
 
+  // 5.000 produtos levam cerca de 1 minuto para gravar: cortar aos 30 s daria erro com os produtos já criados
+  it('envio de arquivo espera 5 minutos, não os 30 s das outras chamadas', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn().mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise((_ok, falha) => {
+            init.signal?.addEventListener('abort', () => falha(new DOMException('abortado', 'AbortError')));
+          }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const pedido = api.enviarArquivo('/api/produtos/importacao', new Blob(['x'])).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(5 * 60_000 - 1);
+      expect((fetch.mock.calls[0]![1] as RequestInit).signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await pedido).toMatchObject({ status: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('resposta rápida não deixa o prazo correndo', async () => {
     vi.useFakeTimers();
     try {
