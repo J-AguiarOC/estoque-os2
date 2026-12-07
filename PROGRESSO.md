@@ -502,18 +502,32 @@ Fechar tudo o que estava aberto na auditoria, pôr o cliente na venda e preparar
 - **Fase 5 (revisão):** `/code-review high` da branch inteira: 3 bugs novos confirmados com teste vermelho e corrigidos em `ee63269` (auditoria com valores de 120 caracteres, **V16**; data absurda nas listas → 400; curinga na busca por documento) — itens #63 a #65 da auditoria. Conferências por script: DTOs × `api/tipos.ts`, `SecurityConfig` × `auth/permissoes.ts`, arquivos e símbolos citados nos documentos e no Javadoc — nada fora do lugar. README, CLAUDE.md e AUDITORIA.md atualizados; `APP_FUSO` repassado no `docker-compose.yml` e no `.env.example`.
 - **Testes:**
   - `mvn test`: 381 testes, 0 falhas, 1 pulado (eram 326 no fim da 8A);
-  - `scripts/testes-postgres.sh` (PostgreSQL 16.16 descartável): 376/0/1 em 2026-12-05, antes da V16 — rodar de novo na Fase 7;
+  - `scripts/testes-postgres.sh` (PostgreSQL 16.16 descartável): 381/0/1 com a V16;
   - `npm test`: 219; `bash scripts/teste-scripts.sh`: 0 falhas.
 - **Fase 6 (documentos):** `301e5e6` — `docs/manual-operador.md`, `docs/checklist-homologacao.md`, `docs/guia-implantacao.md` reescrito (dois usuários do banco, modo domínio × rede local, servidor Windows, terminais, impressora e leitor) e `docs/relatorio-implantacao.md` + `.pdf`. Achado: o cupom não traz nome nem CNPJ da loja; ficou como decisão a tomar com o cliente.
 - **Fase 7 (verificação), parte 1 (2026-12-05):** `scripts/testes-postgres.sh` com a V16: 381 testes, 0 falhas, 1 pulado no PostgreSQL 16.16; `npm run build` ok. Docker, navegador e fechamento ficaram para a próxima sessão (pouca memória livre na máquina).
+- **Fase 7, parte 2 (2026-12-07):** testes no Docker, projeto `estoque-teste`, com um `.env` só de teste e banco novo até a V16.
+  - Banco e API:
+    - o usuário da aplicação não é superusuário, e o banco recusa a ele `CREATE` e `DROP`;
+    - o aviso do `ADMIN_PASSWORD` aparece depois de reiniciar;
+    - o backup levou 1,3 s;
+    - a restauração de 6 passos levou 20 s e refez as permissões do usuário da aplicação. O resultado está no guia.
+  - No navegador (Chrome headless roteirizado contra o Caddy, em HTTPS):
+    - o caixa1 (perfil CAIXA) abriu o caixa e passou itens no leitor (`3*` e código), escolheu o cliente pelo F9 e pagou em PIX + dinheiro, com troco;
+    - um Enter duplo gerou uma venda só;
+    - o caixa foi fechado com a conferência e o operador saiu;
+    - o admin abriu as telas de venda, caixas, vendas, clientes, produtos, OS, relatórios, usuários e auditoria, e abriu uma OS com cliente.
+  - No console, nenhum erro nem violação de CSP. Só apareceram os 404 de `/api/caixas/atual`, a resposta normal quando não há caixa aberto.
+  - No fim, o ambiente de teste foi apagado com `down -v`.
+  - Nesta sessão só mudaram documentos, sem código novo, então não houve nova revisão.
 
 ### Decisões (2026-12-04 e 2026-12-05)
 - Do usuário: corrigir tudo o que estava aberto; cliente na venda; servidor da loja ainda indefinido (o relatório cobre Linux com domínio e Windows em rede local); relatório de implantação em Markdown + PDF.
 - Minhas (corrigíveis), com o motivo na `AUDITORIA.md`: CSRF pelos cabeçalhos do navegador em vez de exigir `X-Requested-With` (#11); `ADMIN_PASSWORD` com aviso no log em vez de Docker secret (#30); valor do estoque sem paginação (#23); soma das conferências do caixa conferida no domínio (#60); fechamento cego como dissuasão (#62); sem `pg_trgm` (#22).
 
 ### Pendências
-- Fase 7: Docker no projeto `estoque-teste` (app sem superusuário, aviso do `ADMIN_PASSWORD`, backup e a restauração de 6 passos, que ainda não rodou com o usuário da aplicação), navegador, revisão final; merge e push só com confirmação.
+- Merge na `main` e push: só com confirmação.
 - Modo servidor Windows do guia escrito sem teste num servidor de loja.
 
 ## Próximo passo
-Fase 7 da etapa 8B (acima). Depois, com o cliente: "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5), impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.
+Etapa 8B concluída. Falta o merge na `main`. Depois, com o cliente: "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5), impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.

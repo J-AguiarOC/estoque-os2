@@ -189,6 +189,15 @@ Todos os dados voltam ao momento do backup, inclusive a numeração das vendas (
 
 **Teste a restauração de tempos em tempos**, num ambiente de teste (abaixo), com o backup mais recente. Um backup só vale se restaura.
 
+### Testado em 2026-12-07 (versão atual, com o usuário da aplicação separado)
+
+Num banco de teste (projeto `estoque-teste`, PostgreSQL 16.16, banco novo até a V16):
+1. O usuário da aplicação não é superusuário e não consegue criar nem apagar tabelas.
+2. Backup com `scripts/backup.sh`: 1,3 s, 8 KB.
+3. Um produto criado depois do backup sumiu com a restauração. Um criado antes dele continuou lá.
+4. `scripts/restaurar.sh`, com os 6 passos, levou 20 s, incluindo parar e subir a API.
+5. Depois da restauração, a API conseguiu criar um produto. Ou seja, o passo 5 refez as permissões do usuário da aplicação.
+
 ### Testado em 2026-12-02 (versão anterior do script, sem os passos 4 em transação e 5)
 
 Num banco de teste (projeto `estoque-teste`, PostgreSQL 16.16), com dados criados pela API: 6 produtos, 2 vendas (uma com pagamento misto e troco), 1 devolução e o caixa aberto.
