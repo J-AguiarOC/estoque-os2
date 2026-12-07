@@ -77,6 +77,20 @@ class ImportacaoProdutosIntegrationTest extends IntegrationTestBase {
         assertThat(mov.getPrecoUnitario()).isEqualByComparingTo("0.10");
     }
 
+    /** Escopo 4.1: caixa e pacote. São inteiros, como UN, e passam pelo CHECK do banco. */
+    @Test
+    void caixaEPacoteSaoUnidadesInteiras() throws Exception {
+        enviar(CABECALHO + "CX1;Caixa de parafusos;;;30;3;;cx;\r\n" + "PC1;Pacote de buchas;;;5;10;;PCT;\r\n", false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.importados").value(2));
+        assertSaldo(produto("CX1").getId(), "3");
+        assertSaldo(produto("PC1").getId(), "10");
+
+        enviar(CABECALHO + "CX2;Meia caixa;;;30;\"1,5\";;CX;\r\n" + "PC2;Meio pacote;;;5;\"0,5\";;PCT;\r\n", true)
+                .andExpect(jsonPath("$.totalErros").value(2))
+                .andExpect(jsonPath("$.erros[0].mensagem").value(containsString("só aceita quantidade inteira")));
+    }
+
     @Test
     void tudoOuNadaUmaLinhaRuimNaoDeixaNenhumaEntrar() throws Exception {
         enviar(CABECALHO

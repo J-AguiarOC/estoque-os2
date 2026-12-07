@@ -16,6 +16,13 @@ describe('lerQuantidade', () => {
     expect(lerQuantidade('2,000', 'UN')).toBe(2000);
   });
 
+  it('CX e PCT só aceitam inteiros', () => {
+    expect(lerQuantidade('3', 'CX')).toBe(3000);
+    expect(lerQuantidade('1,5', 'CX')).toBeNull();
+    expect(lerQuantidade('10', 'PCT')).toBe(10000);
+    expect(lerQuantidade('0,5', 'PCT')).toBeNull();
+  });
+
   it.each(['', '0', '0,000', '-1', '1,2345', 'abc', '1,2,3'])('recusa "%s"', (texto) => {
     expect(lerQuantidade(texto, 'KG')).toBeNull();
   });

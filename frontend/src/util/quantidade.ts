@@ -1,10 +1,10 @@
 /**
  * Quantidade no navegador é inteiro em milésimos (3 casas, como Quantidade.de na API).
- * UN e G só aceitam inteiros (UnidadeMedida no backend).
+ * UN, CX, PCT e G só aceitam inteiros (UnidadeMedida no backend).
  */
 import type { UnidadeMedida } from '../api/tipos';
 
-const UNIDADES_INTEIRAS: ReadonlySet<UnidadeMedida> = new Set(['UN', 'G']);
+const UNIDADES_INTEIRAS: ReadonlySet<UnidadeMedida> = new Set(['UN', 'CX', 'PCT', 'G']);
 
 export function unidadeInteira(unidade: UnidadeMedida): boolean {
   return UNIDADES_INTEIRAS.has(unidade);

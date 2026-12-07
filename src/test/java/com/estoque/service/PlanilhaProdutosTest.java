@@ -74,7 +74,7 @@ class PlanilhaProdutosTest {
                 + ";Sem sku;10;;;\n"
                 + "C;Preço ruim;dez;;;\n"
                 + "D;Excel;10;7,89123E+12;;\n"
-                + "E;Unidade;10;;CX;\n"
+                + "E;Unidade;10;;XX;\n"
                 + "F;Negativo;10;;;-1\n"
                 + "G;Sem preço;;;;\n");
 
@@ -83,7 +83,7 @@ class PlanilhaProdutosTest {
         assertThat(l.erros().get(0).mensagem()).contains("sku vazio");
         assertThat(l.erros().get(1).mensagem()).contains("preco_venda inválido ('dez')");
         assertThat(l.erros().get(2).mensagem()).contains("Excel").contains("Texto");
-        assertThat(l.erros().get(3).mensagem()).contains("unidade 'CX' inválida");
+        assertThat(l.erros().get(3).mensagem()).contains("unidade 'XX' inválida");
         assertThat(l.erros().get(4).mensagem()).contains("estoque_inicial não pode ser negativo");
         assertThat(l.erros().get(5).mensagem()).contains("preco_venda vazio");
     }

@@ -1,6 +1,6 @@
 import type { MovimentacaoRequest, Produto, ProdutoRequest, TipoMovimentacao, UnidadeMedida } from '../../api/tipos';
 import { centavosParaApi, dinheiroParaEdicao, lerDinheiro, paraCentavos } from '../../util/dinheiro';
-import { lerQuantidade, milesimosParaApi, paraMilesimos, quantidadeParaEdicao } from '../../util/quantidade';
+import { lerQuantidade, milesimosParaApi, paraMilesimos, quantidadeParaEdicao, unidadeInteira } from '../../util/quantidade';
 
 /** O que está nos campos, como texto (o operador digita "12,50", "1,5"). */
 export interface FormProduto {
@@ -16,6 +16,8 @@ export interface FormProduto {
 
 export const UNIDADES: readonly { valor: UnidadeMedida; rotulo: string }[] = [
   { valor: 'UN', rotulo: 'UN – unidade' },
+  { valor: 'CX', rotulo: 'CX – caixa' },
+  { valor: 'PCT', rotulo: 'PCT – pacote' },
   { valor: 'KG', rotulo: 'KG – quilo' },
   { valor: 'G', rotulo: 'G – grama' },
   { valor: 'M', rotulo: 'M – metro' },
@@ -71,7 +73,7 @@ export function validarProduto(f: FormProduto): { req: ProdutoRequest | null; er
 
   const minimo = lerMinimo(f.estoqueMinimo, f.unidade);
   if (minimo === null) {
-    erros.estoqueMinimo = f.unidade === 'UN' || f.unidade === 'G' ? `Em ${f.unidade}, só número inteiro` : 'Até 3 casas decimais';
+    erros.estoqueMinimo = unidadeInteira(f.unidade) ? `Em ${f.unidade}, só número inteiro` : 'Até 3 casas decimais';
   }
   if (codigo && !/^\d{8,14}$/.test(codigo)) erros.codigoBarras = 'De 8 a 14 dígitos, sem letras';
 
@@ -105,7 +107,7 @@ export function validarMovimento(f: FormMovimento, unidade: UnidadeMedida): { re
   const erros: ErrosForm = {};
   const quantidade = lerQuantidade(f.quantidade, unidade);
   if (quantidade === null) {
-    erros.quantidade = unidade === 'UN' || unidade === 'G' ? `Quantidade inteira maior que zero (${unidade})` : 'Maior que zero, até 3 casas';
+    erros.quantidade = unidadeInteira(unidade) ? `Quantidade inteira maior que zero (${unidade})` : 'Maior que zero, até 3 casas';
   }
   const preco = f.preco.trim() === '' ? undefined : lerDinheiro(f.preco);
   if (preco === null) erros.preco = 'Valor em reais, ou deixe vazio';

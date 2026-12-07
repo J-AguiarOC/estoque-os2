@@ -44,7 +44,7 @@ Camadas em `com.estoque`: `web` (controllers + `ApiExceptionHandler`) → `servi
 - A API devolve DTOs (records), nunca entidades. `open-in-view` desligado: carregar associações no serviço (ex.: `@EntityGraph`).
 - Erros passam pelo `ApiExceptionHandler` em RFC 7807: 400 validação, 404 `NotFoundException`, 409 `ConflictException`, 422 `BusinessException`.
 - Dinheiro é `BigDecimal` com 2 casas (`Dinheiro.de`).
-- Quantidade é `BigDecimal` com 3 casas (`Quantidade.de`, recusa mais casas em vez de arredondar) e compara com `compareTo`. Validar contra a unidade do produto com `Produto.validarQuantidade` (`UN` e `G` só inteiras). `preço × quantidade` passa por `Dinheiro.de`.
+- Quantidade é `BigDecimal` com 3 casas (`Quantidade.de`, recusa mais casas em vez de arredondar) e compara com `compareTo`. Validar contra a unidade do produto com `Produto.validarQuantidade` (`UN`, `CX`, `PCT` e `G` só inteiras). `preço × quantidade` passa por `Dinheiro.de`.
 - Toda regra nova tem teste; `mvn test` deve passar antes de dar a tarefa como concluída.
 
 ## Fluxo

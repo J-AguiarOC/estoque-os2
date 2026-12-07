@@ -5,7 +5,7 @@
 
 export type Perfil = 'ADMIN' | 'ESTOQUE' | 'VENDAS' | 'CAIXA';
 
-export type UnidadeMedida = 'UN' | 'KG' | 'G' | 'M' | 'L';
+export type UnidadeMedida = 'UN' | 'CX' | 'PCT' | 'KG' | 'G' | 'M' | 'L';
 
 /** GET /api/me (MeResponse) */
 export interface Me {
