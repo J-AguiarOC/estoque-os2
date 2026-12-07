@@ -226,7 +226,7 @@ Para cadastrar muitos produtos de uma vez (por exemplo, na implantação).
 2. Clique em **Baixar modelo** e abra o arquivo no Excel. Uma linha por produto:
    - obrigatórios: **sku**, **nome** e **preco_venda**;
    - opcionais: **codigo_barras**, **preco_custo**, **estoque_inicial**, **estoque_minimo**, **unidade** (UN, CX, PCT, KG, G, M ou L; vazio = UN) e **descricao**.
-   - Valores como no Excel: `12,50` ou `1.234,56`.
+   - Valores como no Excel: `12,50` ou `1.234,56`. O ponto separa milhar: `1.000` é mil.
 3. Antes de digitar os códigos de barras, selecione a coluna **codigo_barras** e formate como **Texto**. Sem isso o Excel apaga os zeros à esquerda ou mostra `7,89E+12`.
 4. Salve como **CSV** ("CSV (separado por vírgulas)" ou "CSV UTF-8").
 5. Na tela, escolha o arquivo e clique em **Conferir**. Nada é gravado nesta etapa: aparecem os produtos lidos ou a lista de linhas com problema (o número da linha é o mesmo do Excel).

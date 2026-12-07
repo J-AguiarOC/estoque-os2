@@ -6,8 +6,8 @@ Este relatório reúne o que é preciso decidir, preparar e fazer para pôr o si
 
 ## 1. Situação do sistema
 
-- Todas as funções combinadas no escopo do PDV estão prontas: venda de balcão com leitor, descontos, pagamento misto, caixa com sangria, suprimento e fechamento conferido, cancelamento e devolução, cadastro de clientes, perfil CAIXA, relatórios com exportação para Excel e comprovante em impressora térmica. Ordens de serviço, cadastro de usuários e trilha de auditoria também funcionam pela tela.
-- Os 7 cenários de aceite do escopo passam em teste automático, que roda a cada versão junto com os demais (381 testes no servidor e 219 na interface, sem falhas). A mesma bateria roda também num PostgreSQL igual ao da produção.
+- Todas as funções combinadas no escopo do PDV estão prontas: venda de balcão com leitor, descontos, pagamento misto, caixa com sangria, suprimento e fechamento conferido, cancelamento e devolução, cadastro de clientes, perfil CAIXA, relatórios com exportação para Excel e comprovante em impressora térmica. Ordens de serviço, cadastro de usuários, trilha de auditoria e importação de produtos por planilha também funcionam pela tela.
+- Os 7 cenários de aceite do escopo passam em teste automático, que roda a cada versão junto com os demais (404 testes no servidor e 228 na interface, sem falhas). A mesma bateria roda também num PostgreSQL igual ao da produção.
 - Uma auditoria de código e segurança levantou 65 pontos ao longo do projeto. Todos foram resolvidos; os detalhes, com a prova de cada um, estão em `AUDITORIA.md`.
 - Falta a homologação na loja: testar com os equipamentos e os operadores reais e assinar o checklist.
 
@@ -38,7 +38,7 @@ Este relatório reúne o que é preciso decidir, preparar e fazer para pôr o si
 | Internet | A conexão do balcão é estável? O que fazer se cair? (seção 9) | sem modo offline |
 | Nota fiscal | Como a loja emite hoje? O contador aprovou? | fora do sistema |
 | Fuso | A loja fica fora do horário de Brasília? | Brasília; ajustável |
-| Produtos | Quem prepara a lista de produtos (código de barras, preço, estoque inicial)? | cadastro pela tela ou carga feita pelo responsável técnico |
+| Produtos | Quem prepara a lista de produtos (código de barras, preço, estoque inicial)? | cadastro pela tela ou importação de planilha CSV (manual do operador, seção 9) |
 
 ## 4. Servidor: escolha do modo
 
@@ -67,7 +67,7 @@ O passo a passo com os comandos está em `docs/guia-implantacao.md`. Em resumo:
 3. Subir o sistema com um comando e conferir que os três serviços ficaram saudáveis.
 4. No modo B, instalar o certificado em cada terminal.
 5. Entrar como `admin`, **trocar a senha**, apagar a senha inicial do arquivo de configuração.
-6. Cadastrar os usuários da loja (seção 6) e os produtos.
+6. Cadastrar os usuários da loja (seção 6) e os produtos (um a um ou importando a planilha).
 7. Configurar impressora e leitor em cada caixa e imprimir um cupom de teste.
 8. Agendar o backup diário e a cópia para fora do servidor (seção 7), e testar uma restauração.
 9. Fazer o checklist de homologação com a loja.
@@ -106,7 +106,7 @@ O que o backup leva: todos os dados (produtos, estoque, vendas, caixas, clientes
 
 1. **Treinamento** (cerca de 1 hora por turma): operadores com o `manual-operador.md` na mão, em vendas de teste; ADMIN também com cancelamento, devolução, fechamento de caixa de outro operador, usuários e relatórios.
 2. **Homologação:** o checklist completo com os equipamentos reais, incluindo um operador fazendo 10 vendas sem ajuda e um fechamento conferido com a gaveta.
-3. **Dados reais:** cadastro final dos produtos com estoque inicial (por entrada de estoque) e apagar o que foi feito nos testes (instalar de novo com banco limpo ou combinar o que fica).
+3. **Dados reais:** cadastro final dos produtos com estoque inicial (pela planilha ou por entrada de estoque) e apagar o que foi feito nos testes (instalar de novo com banco limpo ou combinar o que fica).
 4. **Primeiro dia:** acompanhamento no balcão na abertura e no fechamento do caixa.
 5. **Primeira semana:** conferir todo dia o fechamento de cada caixa e o relatório de vendas, e anotar dúvidas e problemas.
 

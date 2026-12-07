@@ -537,5 +537,15 @@ Fechar tudo o que estava aberto na auditoria, pôr o cliente na venda e preparar
 - Testes: `mvn test` 402, 0 falhas, 1 pulado (eram 381); `npm test` 226 (eram 219); `npm run build` ok. Não rodado no PostgreSQL (`scripts/testes-postgres.sh`) nem no Docker.
 - Manual do operador: seção 9.
 
+### Fechamento da importação, unidades CX e PCT e desempenho (2026-12-07, branch `finalizacao/importacao-e-unidades`)
+- Pacote da importação aplicado, e três correções que só apareceram aqui:
+  - `1.000` numa planilha era lido como 1; agora é mil (mesma regra da tela);
+  - 5.000 produtos levavam 57 s e a tela desistia aos 30 s com tudo já gravado: o envio de arquivo espera 5 min e a gravação esvazia o contexto do JPA a cada 100 linhas (30 s).
+- **CX e PCT** (escopo 4.1): unidades inteiras, migração **V17**.
+- **Meta do escopo "item em menos de 1 s"** (Docker local, 5.000 produtos, perfil CAIXA, pelo Caddy): leitor e busca por nome com mediana de 82 ms, pior caso 109 ms. Medir de novo na rede da loja.
+- **Testes:** `mvn test` e `scripts/testes-postgres.sh` (PostgreSQL 16.16): 404, 0 falhas, 1 pulado; `npm test`: 228; `npm run build` ok.
+- **Docker e navegador** (projeto `estoque-teste`, apagado no fim): importação pela tela, venda de 3 CX e estoque conferido. No console, só os 404 de `/api/caixas/atual`.
+- Revisão desta branch: só a do próprio autor.
+
 ## Próximo passo
-Etapa 8B concluída. Falta o merge na `main`. Depois, com o cliente: "Teste com operador" de `docs/demo-pdv.html` (critério da etapa 5), impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.
+A etapa 8B já está na `main`. Falta o merge desta branch. Depois, com o cliente: decisões do relatório de implantação (seção 3), "Teste com operador" de `docs/demo-pdv.html`, impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.
