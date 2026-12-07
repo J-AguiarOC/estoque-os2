@@ -5,6 +5,13 @@
 #
 # A API vai para o Spring (app:8080); todo o resto é a interface web, servida de /srv
 # (o "dist/" do frontend, copiado para a imagem pelo Dockerfile.proxy).
+
+# Navegador acessando por IP (modo B, https://192.168.0.10) não manda o nome do site no TLS (SNI):
+# sem isto, o Caddy não sabe qual certificado usar e recusa a conexão.
+{
+	default_sni {$DOMAIN:localhost}
+}
+
 {$DOMAIN:localhost} {
 	tls {$CADDY_TLS:internal}
 	encode zstd gzip

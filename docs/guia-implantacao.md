@@ -48,6 +48,8 @@ O banco tem **dois usuários**. O **dono** (`DB_USER`) cria e altera as tabelas 
 
 **Servidor Windows (modo B):** o Docker Desktop só roda com um usuário logado. Configure o Windows para entrar sozinho nesse usuário, marque "Start Docker Desktop when you sign in" nas configurações do Docker Desktop, desligue a suspensão e a hibernação e libere a porta 443 (TCP) de entrada no Firewall do Windows para a rede privada. Os containers voltam sozinhos depois de reiniciar (`restart: unless-stopped`). Este modo foi testado no Docker Desktop do desenvolvimento, não num servidor de loja: faça o checklist de homologação no servidor definitivo.
 
+Ensaio de 2026-12-07 (Windows 11, Docker Desktop 29.9, `git clone` do GitHub numa pasta nova, `DOMAIN` com o IP da rede): subida em 50 s com o cache de build, HTTPS pelo IP com o certificado do Caddy, troca da senha do admin, dados de demonstração, venda com pagamento misto e reenvio idempotente, comprovante, backup e restauração (21 s) pelo Git Bash. O ensaio achou um defeito, já corrigido no `Caddyfile`: acessando por IP, o navegador não manda o nome do site no TLS e o Caddy recusava a conexão (`default_sni`). No Windows, o backup fica legível por outros usuários da máquina (o `umask 077` não vale no NTFS): use uma pasta só do usuário do servidor.
+
 ## Primeira instalação
 
 1. Baixe o código no servidor:
