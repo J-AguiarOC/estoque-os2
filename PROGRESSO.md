@@ -548,4 +548,4 @@ Fechar tudo o que estava aberto na auditoria, pôr o cliente na venda e preparar
 - Revisão desta branch: só a do próprio autor.
 
 ## Próximo passo
-A etapa 8B já está na `main`. Falta o merge desta branch. Depois, com o cliente: decisões do relatório de implantação (seção 3), "Teste com operador" de `docs/demo-pdv.html`, impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.
+A etapa 8B e o fechamento da importação, CX e PCT já estão na `main`. Falta, com o cliente: decisões do relatório de implantação (seção 3), "Teste com operador" de `docs/demo-pdv.html`, impressora e leitor reais, instalação no servidor da loja e assinatura do checklist.
